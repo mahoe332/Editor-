@@ -212,6 +212,7 @@ function preview(){
  (S.groups||[]).forEach((g,i)=>{const d=document.createElement("div");d.className="group";d.textContent=g;d.style.left=S.gridLeft*f+"px";d.style.top=(S.gridTop+i*(S.rowsPerUniverse*S.slotSize+S.headerHeight+S.universeGap))*f+"px";headers.appendChild(d)});
  portrait.style.left=S.portraitX*f+"px";portrait.style.top=S.portraitY*f+"px";portrait.style.width=S.portraitW*f+"px";portrait.style.height=S.portraitH*f+"px";
  name.style.left=S.nameX*f+"px";name.style.top=S.nameY*f+"px";name.style.width=S.nameW*f+"px";name.style.height=S.nameH*f+"px";
+ if(typeof addResizeHandle==="function")addResizeHandle(grid);
 }
 function syncField(key,value){S[key]=Math.round(value*100)/100;const node=el(key);if(node)node.value=S[key];renderLua()}
 function addResizeHandle(node){if(!node.querySelector(":scope > .drag-handle")){const h=document.createElement("div");h.className="drag-handle";h.title="Arrastar para redimensionar";node.appendChild(h)}}
