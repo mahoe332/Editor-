@@ -172,8 +172,9 @@ local function f_updateSmoothSelectScroll()
 		selectScrollCurrentOffset = target
 		return false
 	end
-	-- Exponential easing keeps the motion smooth at different frame rates.
-	selectScrollCurrentOffset = selectScrollCurrentOffset + difference * 0.22
+	-- Slower exponential easing spreads each row movement over more frames,
+	-- avoiding the near-instant snap that can look like stepped scrolling.
+	selectScrollCurrentOffset = selectScrollCurrentOffset + difference * 0.10
 	return true
 end
 
