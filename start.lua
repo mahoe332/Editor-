@@ -3039,6 +3039,20 @@ function start.f_selectScreen(demo)
 		bgDraw(motif.selectbgdef.BGDef, 0)
 		-- draw title
 		textImgDraw(motif.select_info.title.TextSpriteData)
+		-- Draw a visible placeholder heading for each five-row universe.
+		-- Reuse the screenpack title font/style and offset it into the roster area.
+		local universeCount = math.ceil(motif.select_info.rows / 5)
+		for universe = 1, universeCount do
+			local headingRow = (universe - 1) * 5
+			local headingY = selectGridOriginY + headingRow * selectCellPitchY
+				+ math.floor(headingRow / 5) * 23 - 18
+			local titleData = motif.select_info.title.TextSpriteData
+			textImgReset(titleData)
+			textImgSetText(titleData, 'UNIVERSO ' .. universe)
+			textImgAddPos(titleData, selectGridOriginX - motif.select_info.title.offset[1],
+				headingY - motif.select_info.title.offset[2])
+			textImgDraw(titleData)
+		end
 		-- draw portraits
 		for side = 1, 2 do
 			if #start.p[side].t_selTemp > 0 then
