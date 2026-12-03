@@ -3049,7 +3049,7 @@ function start.f_selectScreen(demo)
 			local titleData = motif.select_info.title.TextSpriteData
 			textImgReset(titleData)
 			textImgSetText(titleData, 'UNIVERSO ' .. universe)
-			textImgAddPos(titleData, selectGridOriginX - motif.select_info.title.offset[1],
+			textImgAddPos(titleData, math.floor(selectWindow.x2 / 2) - motif.select_info.title.offset[1],
 				headingY - motif.select_info.title.offset[2])
 			textImgDraw(titleData)
 		end
