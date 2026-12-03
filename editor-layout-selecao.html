@@ -173,7 +173,11 @@ function draw(){
   const nfs=Math.max(6,Math.round(S.slotSize*0.32)); ctx.font=`${nfs}px system-ui,sans-serif`; ctx.textAlign="center"; ctx.textBaseline="middle";
   let hover=null;
   for (const s of L.slots){
-    ctx.fillStyle=S.cSlot; ctx.fillRect(s.x,s.y,S.slotSize,S.slotSize);
+    ctx.fillStyle="#090b10"; ctx.fillRect(s.x,s.y,S.slotSize,S.slotSize);
+    const bgSide=Math.max(2,Math.min(S.slotSize,S.slotSize*S.slotBgScale));
+    ctx.fillStyle=S.cSlot; ctx.fillRect(s.x+(S.slotSize-bgSide)/2,s.y+(S.slotSize-bgSide)/2,bgSide,bgSide);
+    const portraitSide=Math.max(2,Math.min(S.slotSize-2,S.slotSize*S.slotPortraitScale));
+    ctx.fillStyle="#75849a"; ctx.fillRect(s.x+(S.slotSize-portraitSide)/2,s.y+(S.slotSize-portraitSide)/2,portraitSide,portraitSide);
     if (S.slotSpacing===0){ ctx.strokeStyle=S.cSlotLine; ctx.lineWidth=1; ctx.strokeRect(s.x+.5,s.y+.5,S.slotSize-1,S.slotSize-1); }
     ctx.fillStyle=S.cNum; ctx.fillText(String(s.idx),s.x+S.slotSize/2,s.y+S.slotSize/2);
     if (mouse && mouse.x>=s.x&&mouse.x<s.x+S.slotSize&&mouse.y>=s.y&&mouse.y<s.y+S.slotSize) hover=s;
