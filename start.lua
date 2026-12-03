@@ -48,9 +48,14 @@ local selectRowsPerUniverse = math.max(1, math.floor(layoutValue('rowsPerUnivers
 local selectUniverseCount = math.max(1, math.floor(layoutValue('universes', math.ceil(motif.select_info.rows / selectRowsPerUniverse))))
 local configuredColumns = math.max(1, math.floor(layoutValue('columns', motif.select_info.columns)))
 local configuredRows = selectUniverseCount * selectRowsPerUniverse
-if type(main.t_selGrid) == 'table' and configuredColumns * configuredRows <= #main.t_selGrid then
-	motif.select_info.columns = configuredColumns
-	motif.select_info.rows = configuredRows
+-- Match the editor's exact column count. Keep only complete rows if the
+-- select.def contains fewer slots than the requested layout.
+if type(main.t_selGrid) == 'table' and #main.t_selGrid > 0 then
+	local availableRows = math.floor(#main.t_selGrid / configuredColumns)
+	if availableRows > 0 then
+		motif.select_info.columns = configuredColumns
+		motif.select_info.rows = math.min(configuredRows, availableRows)
+	end
 end
 local selectGridOriginY = selectGridTop + selectHeaderHeight
 local selectWindow = {
