@@ -26,12 +26,26 @@ local cursorDone = {}
 -- Put roster-layout.lua in data/ikemen1/. The fallback keeps the screenpack
 -- usable when no editor-generated file is present.
 local rosterLayout = {}
-local layoutOk, layoutData = pcall(require, 'data.ikemen1.roster-layout')
+local layoutOk, layoutData = false, nil
+
+-- Load the exported file from the game folder first. require() may fail
+-- when the active Lua package.path does not include the screenpack folder.
+if type(dofile) == 'function' then
+	layoutOk, layoutData = pcall(dofile, 'data/ikemen1/roster-layout.lua')
+	if not layoutOk then
+		layoutOk, layoutData = pcall(dofile, 'roster-layout.lua')
+	end
+end
+if not layoutOk then
+	layoutOk, layoutData = pcall(require, 'data.ikemen1.roster-layout')
+end
 if not layoutOk then
 	layoutOk, layoutData = pcall(require, 'roster-layout')
 end
 if layoutOk and type(layoutData) == 'table' then
 	rosterLayout = layoutData
+else
+	print('[Roster Layout] roster-layout.lua not loaded; using system.def defaults.')
 end
 local function layoutValue(key, fallback)
 	local value = rosterLayout[key]
