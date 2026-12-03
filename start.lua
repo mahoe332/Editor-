@@ -3053,6 +3053,15 @@ function start.f_selectScreen(demo)
 				headingY - motif.select_info.title.offset[2])
 			textImgDraw(titleData)
 		end
+		-- Restore the actual game-mode title after borrowing its text sprite.
+		local selectTitleText = motif.select_info.title.text[gameMode()]
+		if main.teamarcade then
+			selectTitleText = motif.select_info.title.text.teamarcade
+		end
+		if selectTitleText ~= nil then
+			textImgReset(motif.select_info.title.TextSpriteData)
+			textImgSetText(motif.select_info.title.TextSpriteData, selectTitleText)
+		end
 		-- draw portraits
 		for side = 1, 2 do
 			if #start.p[side].t_selTemp > 0 then
