@@ -82,6 +82,9 @@ local selectSlotSize = layoutValue('slotSize', motif.select_info.cell.size[2])
 local selectSlotSpacing = layoutValue('slotSpacing', motif.select_info.cell.spacing[2] or 0)
 local selectSlotPortraitScale = layoutValue('slotPortraitScale', motif.select_info.portrait.scale[1])
 local selectSlotBgScale = layoutValue('slotBgScale', motif.select_info.cell.bg.scale[1])
+-- The original screenpack cursor is intentionally tiny; enlarge it to match
+-- the actual cell size used by this compact roster.
+local selectCursorScale = layoutValue('cursorScale', 3.0)
 motif.select_info.cell.size = {selectSlotSize, selectSlotSize}
 motif.select_info.cell.spacing = {selectSlotSpacing, selectSlotSpacing}
 motif.select_info.portrait.scale = {selectSlotPortraitScale, selectSlotPortraitScale}
@@ -1445,7 +1448,15 @@ function start.f_drawCursor(pn, x, y, param, done)
 	local facing = getCellFacing(params.facing, cx, cy)
 	animSetFacing(a, facing)
 	local scale = getCellTransform(cx, cy, "scale", params.scale)
-	animSetScale(a, scale[1], scale[2])
+	-- Scale the selection frame with the roster cells so the clickable/selected
+	-- area visually matches the portrait, instead of leaving a tiny marker.
+	animSetScale(a, scale[1] * selectCursorScale, scale[2] * selectCursorScale)
+	local cursorX, cursorY = cd.currentPos[1], cd.currentPos[2]
+	animSetWindow(a,
+		math.max(selectWindow.x1, cursorX - 2),
+		math.max(selectWindow.y1, cursorY - 2),
+		math.min(selectWindow.x2, cursorX + selectSlotSize + 2),
+		math.min(selectWindow.y2, cursorY + selectSlotSize + 2))
 	animSetXShear(a, getCellTransform(cx, cy, "xshear", params.xshear))
 	animSetAngle(a, getCellTransform(cx, cy, "angle", params.angle))
 	animSetXAngle(a, getCellTransform(cx, cy, "xangle", params.xangle))
