@@ -80,8 +80,13 @@ local selectWindow = {
 }
 local selectSlotSize = layoutValue('slotSize', motif.select_info.cell.size[2])
 local selectSlotSpacing = layoutValue('slotSpacing', motif.select_info.cell.spacing[2] or 0)
+local selectSlotPortraitScale = layoutValue('slotPortraitScale', motif.select_info.portrait.scale[1])
+local selectSlotBgScale = layoutValue('slotBgScale', motif.select_info.cell.bg.scale[1])
 motif.select_info.cell.size = {selectSlotSize, selectSlotSize}
 motif.select_info.cell.spacing = {selectSlotSpacing, selectSlotSpacing}
+motif.select_info.portrait.scale = {selectSlotPortraitScale, selectSlotPortraitScale}
+motif.select_info.cell.bg.scale = {selectSlotBgScale, selectSlotBgScale}
+motif.select_info.cell.random.scale = {selectSlotBgScale, selectSlotBgScale}
 local selectCellPitchY = selectSlotSize + selectSlotSpacing
 local selectGroupGap = selectHeaderHeight + selectUniverseGap
 local selectViewportRows = math.max(1, math.min(
@@ -95,6 +100,10 @@ if motif.select_info.p1 and motif.select_info.p1.face then
 	if px and py and pw and ph then
 		face.window = {px, py, px + pw, py + ph}
 		face.offset = {px + pw / 2, py + ph / 2}
+	end
+	local faceScale = layoutValue('portraitScale', nil)
+	if faceScale then
+		face.scale = {faceScale, faceScale}
 	end
 end
 if motif.select_info.p1 then
@@ -2705,9 +2714,18 @@ function start.f_updateDrawList()
 					end
 					local item = getTransforms(portrait)
 					item.anim = loadingPortrait and portrait.AnimData or charData.cell_data
-					animSetWindow(item.anim, selectWindow.x1, selectWindow.y1, selectWindow.x2, selectWindow.y2)
-					item.x = selectGridOriginX + t.x
-					item.y = selectGridOriginY + t.y - scrollOffset
+					local cellX = selectGridOriginX + t.x
+					local cellY = selectGridOriginY + t.y - scrollOffset
+					-- Clip each character sprite to its own cell, not merely to the whole roster panel.
+					-- This prevents large portraits from spilling over neighbouring slots.
+					if not loadingPortrait then
+						animSetWindow(item.anim, math.max(selectWindow.x1, cellX), math.max(selectWindow.y1, cellY),
+							math.min(selectWindow.x2, cellX + selectSlotSize), math.min(selectWindow.y2, cellY + selectSlotSize))
+					else
+						animSetWindow(item.anim, selectWindow.x1, selectWindow.y1, selectWindow.x2, selectWindow.y2)
+					end
+					item.x = cellX
+					item.y = cellY
 					if not loadingPortrait then
 						item.x = item.x + portrait.offset[1]
 						item.y = item.y + portrait.offset[2]
@@ -3120,7 +3138,7 @@ function start.f_selectScreen(demo)
 			textImgSetText(titleData, groupName)
 			textImgSetPos(titleData, selectGridOriginX, headingY)
 			textImgSetAlign(titleData, -1)
-			textImgSetScale(titleData, 0.20 * selectHeaderScale / 0.55, 0.20 * selectHeaderScale / 0.55)
+			textImgSetScale(titleData, 0.30 * selectHeaderScale / 0.55, 0.30 * selectHeaderScale / 0.55)
 			textImgDraw(titleData)
 		end
 		-- Restore the game-mode title text for subsequent screen transitions.
