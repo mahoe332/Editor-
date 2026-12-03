@@ -43,6 +43,12 @@ local selectUniverseGap = layoutValue('universeGap', 5)
 local selectHeaderScale = layoutValue('headerScale', 0.55)
 local selectRowsPerUniverse = math.max(1, math.floor(layoutValue('rowsPerUniverse', 5)))
 local selectUniverseCount = math.max(1, math.floor(layoutValue('universes', math.ceil(motif.select_info.rows / selectRowsPerUniverse))))
+local configuredColumns = math.max(1, math.floor(layoutValue('columns', motif.select_info.columns)))
+local configuredRows = selectUniverseCount * selectRowsPerUniverse
+if type(main.t_selGrid) == 'table' and configuredColumns * configuredRows <= #main.t_selGrid then
+	motif.select_info.columns = configuredColumns
+	motif.select_info.rows = configuredRows
+end
 local selectGridOriginY = selectGridTop + selectHeaderHeight
 local selectWindow = {
 	x1 = 0,
@@ -3092,7 +3098,7 @@ function start.f_selectScreen(demo)
 			textImgSetText(titleData, groupName)
 			textImgSetPos(titleData, selectGridOriginX, headingY)
 			textImgSetAlign(titleData, -1)
-			textImgSetScale(titleData, selectHeaderScale, selectHeaderScale)
+			textImgSetScale(titleData, 0.20 * selectHeaderScale / 0.55, 0.20 * selectHeaderScale / 0.55)
 			textImgDraw(titleData)
 		end
 		-- Restore the game-mode title text for subsequent screen transitions.
