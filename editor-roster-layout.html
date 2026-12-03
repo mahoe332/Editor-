@@ -94,7 +94,7 @@ textarea{min-height:270px;font:12px/1.5 Consolas,monospace;resize:vertical}
 <section class="preview">
 <h2>Pré-visualização aproximada</h2>
 <p class="hint">A prévia é esquemática; o resultado real depende dos sprites, fontes e do system.def do screenpack.</p>
-<div class="previewbox"><div id="screen"><div id="panel"><div id="grid"></div></div><div id="portrait">RETRATO</div><div id="name">NOME DO PERSONAGEM</div></div></div>
+<div class="previewbox"><div id="screen"><div id="panel"><div id="grid"></div><div id="headers"></div></div><div id="portrait">RETRATO</div><div id="name">NOME DO PERSONAGEM</div></div></div>
 </section>
 <section class="preview">
 <h2>Prévia do ficheiro Lua</h2>
@@ -150,7 +150,7 @@ const lua="-- Gerado pelo Editor de roster-layout.lua (Ikemen GO)\n-- Preserva o
 el("output").value=lua;
 }
 function preview(){
-const screen=el("screen"),panel=el("panel"),grid=el("grid"),portrait=el("portrait"),name=el("name");
+const screen=el("screen"),panel=el("panel"),grid=el("grid"),headers=el("headers"),portrait=el("portrait"),name=el("name");
 const factor=0.5;
 panel.style.left=(S.panelX*factor)+"px";panel.style.top=(S.panelY*factor)+"px";
 panel.style.width=(S.panelW*factor)+"px";panel.style.height=(S.panelH*factor)+"px";
