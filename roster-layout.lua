@@ -12,7 +12,7 @@ return {
 	headerHeight = 36, headerScale = 0.55,
 	universeGap = 18,
 	gridLeft = 3, gridTop = 6,
-	visibleRows = 15,
+	visibleRows = 10,
 	portraitX = 700, portraitY = 110,
 	portraitW = 500, portraitH = 460,
 	nameX = 700, nameY = 590,
