@@ -95,14 +95,20 @@ local selectGroupGap = selectHeaderHeight + selectUniverseGap
 local selectViewportRows = math.max(1, math.min(
 	layoutValue('visibleRows', 15), motif.select_info.rows
 ))
--- Preserve the original screenpack portrait anchor and clipping window.
--- The custom panel only changes the roster area; the original large face
--- preview remains at the coordinates defined by system.def.
+-- Apply the portrait rectangle exported by the visual editor.
+-- The face anchor is centered in the editable rectangle and the window clips
+-- the artwork to that rectangle, so position/size/scale controls all affect
+-- the in-game preview instead of only changing the editor mock-up.
 if motif.select_info.p1 and motif.select_info.p1.face then
 	local face = motif.select_info.p1.face
-	face.offset = {960, 350}
-	face.window = {650, 46, 1278, 629}
-	face.scale = {0.75, 0.75}
+	local px = layoutValue('portraitX', 700)
+	local py = layoutValue('portraitY', 110)
+	local pw = math.max(1, layoutValue('portraitW', 500))
+	local ph = math.max(1, layoutValue('portraitH', 460))
+	local ps = layoutValue('portraitScale', 0.85)
+	face.offset = {px + pw / 2, py + ph / 2}
+	face.window = {px, py, px + pw, py + ph}
+	face.scale = {ps, ps}
 end
 if motif.select_info.p1 then
 	local nx, ny = layoutValue('nameX', nil), layoutValue('nameY', nil)
