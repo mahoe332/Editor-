@@ -22,10 +22,22 @@ local timerSelect = 0
 local cursorActive = {}
 local cursorDone = {}
 
--- Character-select viewport: seven columns and a vertically scrollable roster.
+-- Character-select viewport. Keep the roster inside the left half of the
+-- active screenpack coordinate space instead of using fixed 640x690 coordinates.
 local selectScrollRow = 0
-local selectViewportRows = 8
-local selectWindow = {x1 = 24, y1 = 70, x2 = 640, y2 = 690}
+local selectGridOriginX = math.max(4, math.floor(motif.info.localcoord[1] * 0.025))
+local selectGridOriginY = math.max(24, math.floor(motif.info.localcoord[2] * 0.08))
+local selectWindow = {
+	x1 = 0,
+	y1 = 0,
+	x2 = math.floor(motif.info.localcoord[1] * 0.5),
+	y2 = motif.info.localcoord[2]
+}
+local selectCellPitchY = motif.select_info.cell.size[2] + (motif.select_info.cell.spacing[2] or 0)
+local selectViewportRows = math.max(1, math.min(
+	motif.select_info.rows,
+	math.floor((selectWindow.y2 - selectGridOriginY - 8) / math.max(1, selectCellPitchY))
+))
 
 -- Keep cursor coordinates inside the actual selectable grid.
 -- This also repairs stale cursor positions restored from an older layout.
@@ -1298,8 +1310,8 @@ function start.f_drawCursor(pn, x, y, param, done)
 	local baseX, baseY
 	if cellData then
 		-- cellData already includes all spacing and offsets
-		baseX = motif.select_info.pos[1] + cellData.x
-		baseY = motif.select_info.pos[2] + cellData.y - f_selectScrollOffset()
+		baseX = selectGridOriginX + cellData.x
+		baseY = selectGridOriginY + cellData.y - f_selectScrollOffset()
 	end
 	-- initialization or snap: set cursor directly
 	if not cd.init or done or cd.snap then
@@ -2591,8 +2603,8 @@ function start.f_updateDrawList()
 					local item = getTransforms(motif.select_info.cell.bg)
 					item.anim = motif.select_info.cell.bg.AnimData
 					animSetWindow(item.anim, selectWindow.x1, selectWindow.y1, selectWindow.x2, selectWindow.y2)
-					item.x = motif.select_info.pos[1] + t.x
-					item.y = motif.select_info.pos[2] + t.y - scrollOffset
+					item.x = selectGridOriginX + t.x
+					item.y = selectGridOriginY + t.y - scrollOffset
 					table.insert(drawList, item)
 				end
 
@@ -2600,8 +2612,8 @@ function start.f_updateDrawList()
 					local item = getTransforms(motif.select_info.cell.random)
 					item.anim = motif.select_info.cell.random.AnimData
 					animSetWindow(item.anim, selectWindow.x1, selectWindow.y1, selectWindow.x2, selectWindow.y2)
-					item.x = motif.select_info.pos[1] + t.x + motif.select_info.portrait.offset[1]
-					item.y = motif.select_info.pos[2] + t.y + motif.select_info.portrait.offset[2] - scrollOffset
+					item.x = selectGridOriginX + t.x + motif.select_info.portrait.offset[1]
+					item.y = selectGridOriginY + t.y + motif.select_info.portrait.offset[2] - scrollOffset
 					table.insert(drawList, item)
 				end
 
@@ -2615,8 +2627,8 @@ function start.f_updateDrawList()
 					local item = getTransforms(portrait)
 					item.anim = loadingPortrait and portrait.AnimData or charData.cell_data
 					animSetWindow(item.anim, selectWindow.x1, selectWindow.y1, selectWindow.x2, selectWindow.y2)
-					item.x = motif.select_info.pos[1] + t.x
-					item.y = motif.select_info.pos[2] + t.y - scrollOffset
+					item.x = selectGridOriginX + t.x
+					item.y = selectGridOriginY + t.y - scrollOffset
 					if not loadingPortrait then
 						item.x = item.x + portrait.offset[1]
 						item.y = item.y + portrait.offset[2]
@@ -2644,8 +2656,8 @@ function start.f_updateDrawList()
 						local icon = getTransforms(motif.select_info.cell.slot)
 						icon.anim = motif.select_info.cell.slot.AnimData
 						animSetWindow(icon.anim, selectWindow.x1, selectWindow.y1, selectWindow.x2, selectWindow.y2)
-						icon.x = motif.select_info.pos[1] + t.x
-						icon.y = motif.select_info.pos[2] + t.y - scrollOffset
+						icon.x = selectGridOriginX + t.x
+						icon.y = selectGridOriginY + t.y - scrollOffset
 						table.insert(drawList, icon)
 					end
 				end
@@ -3976,8 +3988,8 @@ function start.f_selectMenu(side, cmd, player, member, selectState, demo)
 					for col = 1, motif.select_info.columns do
 						local cell = start.t_grid[row] and start.t_grid[row][col]
 						if mouseInside and cell and (cell.char ~= nil or motif.select_info.moveoveremptyboxes) and cell.skip ~= 1 and cell.hidden ~= 1 and cell.hidden ~= 2 then
-							local x1 = motif.select_info.pos[1] + cell.x
-							local y1 = motif.select_info.pos[2] + cell.y
+							local x1 = selectGridOriginX + cell.x
+							local y1 = selectGridOriginY + cell.y
 							if mx >= x1 and mx <= x1 + motif.select_info.cell.size[1]
 								and my >= y1 and my <= y1 + motif.select_info.cell.size[2] then
 								start.c[player].selX, start.c[player].selY = col - 1, row - 1
