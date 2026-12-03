@@ -828,11 +828,9 @@ function main.f_materializeCharCell(row)
 			animSetLocalcoord(a, motif.info.localcoord[1], motif.info.localcoord[2])
 			animSetLayerno(a, params.layerno)
 			animSetPos(a, 0, 0)
-			animSetScale(
-				a,
-				params.scale[1] * ch.portraitscale * motif.info.localcoord[1] / ch.localcoord,
-				params.scale[2] * ch.portraitscale * motif.info.localcoord[1] / ch.localcoord
-			)
+			-- The draw-list applies screenpack scale and character localcoord compensation.
+			-- Keep the preloaded animation at neutral scale to avoid applying those factors twice.
+			animSetScale(a, 1, 1)
 			animSetTrans(a, params.trans, params.alpha[1], params.alpha[2])
 			animSetFacing(a, params.facing)
 			animSetXShear(a, params.xshear)
