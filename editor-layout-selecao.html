@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<title>Editor de layout da seleção — Ikemen GO</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:13px/1.4 system-ui,Segoe UI,sans-serif;background:#16181d;color:#dfe3ea;display:flex;height:100vh;overflow:hidden}
+#side{width:340px;min-width:340px;overflow-y:auto;padding:12px;background:#1d2027;border-right:1px solid #2c303a}
+#main{flex:1;display:flex;flex-direction:column;min-width:0}
+#bar{padding:8px 12px;background:#1d2027;border-bottom:1px solid #2c303a;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#stage{flex:1;display:flex;align-items:center;justify-content:center;overflow:auto;padding:12px}
+canvas{background:#000;box-shadow:0 0 0 1px #3a3f4b;cursor:default}
+h2{font-size:12px;text-transform:uppercase;letter-spacing:.08em;color:#8b93a5;margin:16px 0 6px;border-bottom:1px solid #2c303a;padding-bottom:4px}
+h2:first-child{margin-top:0}
+.row{display:grid;grid-template-columns:1fr 96px 56px;gap:6px;align-items:center;margin:3px 0}
+.row label{color:#c3c9d6}
+input[type=range]{width:100%}
+input[type=number],input[type=text],textarea,select{background:#12141a;color:#dfe3ea;border:1px solid #333845;border-radius:4px;padding:3px 5px;width:100%}
+input[type=color]{width:100%;height:24px;background:none;border:1px solid #333845;padding:0}
+textarea{font:12px/1.4 ui-monospace,Consolas,monospace;resize:vertical}
+button{background:#2f6fed;color:#fff;border:0;border-radius:4px;padding:6px 10px;cursor:pointer;font:inherit}
+button.sec{background:#323846}
+button:hover{filter:brightness(1.12)}
+.hint{color:#8b93a5;font-size:12px;margin:4px 0}
+#info{color:#8b93a5;margin-left:auto;font-size:12px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+dialog{background:#1d2027;color:#dfe3ea;border:1px solid #3a3f4b;border-radius:8px;width:min(760px,92vw)}
+dialog::backdrop{background:#0008}
+</style>
+</head>
+<body>
+<div id="side"></div>
+<div id="main">
+  <div id="bar">
+    <button id="bExport">Exportar roster-layout.lua</button>
+    <button class="sec" id="bSys">Trechos do system.def</button>
+    <button class="sec" id="bImport">Importar roster-layout.lua</button>
+    <button class="sec" id="bSave">Salvar projeto</button>
+    <button class="sec" id="bLoad">Abrir projeto</button>
+    <button class="sec" id="bReset">Restaurar padrão</button>
+    <span id="info"></span>
+  </div>
+  <div id="stage"><canvas id="cv"></canvas></div>
+</div>
+<input type="file" id="fileIn" accept=".lua,.json,.txt" hidden>
+<dialog id="dlg"><h3 id="dTitle" style="margin-top:0"></h3><p class="hint" id="dHint"></p><textarea id="dText" rows="18" readonly></textarea>
+<div style="display:flex;gap:8px;margin-top:10px"><button id="dCopy">Copiar</button><button class="sec" id="dSave">Baixar arquivo</button><button class="sec" id="dClose" style="margin-left:auto">Fechar</button></div></dialog>
+
+<script>
+"use strict";
+const DEFAULT = {
+  resW:1280, resH:720,
+  universes:5, columns:7, rowsPerUniverse:5,
+  slotSize:38, slotSpacing:1, headerHeight:18, headerScale:0.55, universeGap:5,
+  gridLeft:20, gridTop:50, visibleRows:15,
+  portrait:{x:650,y:46,w:310,h:583},
+  name:{x:650,y:640,w:310,h:34},
+  names:["UNIVERSO 1","UNIVERSO 2","UNIVERSO 3","UNIVERSO 4","UNIVERSO 5"],
+  cBg:"#0d0f14", cSlot:"#1c2029", cSlotLine:"#2d3340", cNum:"#6b7384", cHead:"#aab2c3",
+  cCursor:"#ffd24a", cPortrait:"#171a21", cName:"#222733", cNameText:"#e8ecf5"
+};
+let S = JSON.parse(localStorage.getItem("ikemenLayout")||"null") || JSON.parse(JSON.stringify(DEFAULT));
+for (const k in DEFAULT) if (S[k]===undefined) S[k]=JSON.parse(JSON.stringify(DEFAULT[k]));
+
+const FIELDS = [
+ ["Resolução do screenpack",null],
+ ["resW","Largura (localcoord)",320,3840,1],["resH","Altura (localcoord)",240,2160,1],
+ ["Estrutura",null],
+ ["universes","Nº de universos",1,12,1],["columns","Colunas por universo",1,15,1],["rowsPerUniverse","Linhas por universo",1,15,1],
+ ["Slots e cabeçalho",null],
+ ["slotSize","Tamanho do slot (px)",8,120,1],["slotSpacing","Espaço entre slots (px)",0,20,1],
+ ["headerHeight","Altura do cabeçalho (px)",0,60,1],["headerScale","Escala do texto do cabeçalho",0.2,2,0.05],
+ ["universeGap","Espaço entre universos (px)",0,60,1],
+ ["Posição da grelha",null],
+ ["gridLeft","Margem esquerda",0,800,1],["gridTop","Topo do 1º cabeçalho",0,600,1],["visibleRows","Linhas visíveis",1,60,1],
+];
+const side = document.getElementById("side");
+const inputs = {};
+function build(){
+  let h="";
+  for (const f of FIELDS){
+    if (f[1]===null){ h+=`<h2>${f[0]}</h2>`; continue; }
+    const [k,l,mn,mx,st]=f;
+    h+=`<div class="row"><label for="n_${k}">${l}</label><input type="range" id="r_${k}" min="${mn}" max="${mx}" step="${st}"><input type="number" id="n_${k}" min="${mn}" max="${mx}" step="${st}"></div>`;
+  }
+  h+=`<div class="row"><span></span><span></span><span></span></div><button class="sec" id="bAuto">Ajustar linhas visíveis automaticamente</button>`;
+  h+=`<h2>Retrato grande (direita)</h2>`;
+  for (const [k,l] of [["x","X"],["y","Y"],["w","Largura"],["h","Altura"]]) h+=`<div class="row"><label>${l}</label><input type="range" id="pr_${k}" min="0" max="3840"><input type="number" id="pn_${k}"></div>`;
+  h+=`<h2>Caixa do nome</h2>`;
+  for (const [k,l] of [["x","X"],["y","Y"],["w","Largura"],["h","Altura"]]) h+=`<div class="row"><label>${l}</label><input type="range" id="nr_${k}" min="0" max="3840"><input type="number" id="nn_${k}"></div>`;
+  h+=`<div style="margin-top:6px"><button class="sec" id="bAlign">Alinhar caixa do nome sob o retrato</button></div>`;
+  h+=`<h2>Nomes dos universos</h2><textarea id="names" rows="6" spellcheck="false"></textarea><div class="hint">Um nome por linha. Se faltar linha, usa “UNIVERSO n”.</div>`;
+  h+=`<h2>Cores (só na prévia)</h2><div class="two">`;
+  for (const [k,l] of [["cBg","Fundo"],["cSlot","Slot"],["cSlotLine","Borda do slot"],["cNum","Número"],["cHead","Cabeçalho"],["cCursor","Cursor"],["cPortrait","Retrato"],["cName","Caixa do nome"],["cNameText","Texto do nome"]])
+    h+=`<div><div class="hint">${l}</div><input type="color" id="c_${k}"></div>`;
+  h+=`</div><div class="hint">As cores servem só para você visualizar aqui. No jogo, as cores vêm do screenpack (system.def e sprites).</div>`;
+  h+=`<h2>Como usar</h2><div class="hint">• Arraste a grelha, o retrato ou a caixa do nome direto na prévia (o canto inferior direito redimensiona).<br>• A roda do mouse rola as linhas, como no jogo.<br>• Passe o mouse sobre os slots para ver o cursor.<br>• Exporte e cole o <b>roster-layout.lua</b> em <code>data/ikemen1/</code>.</div>`;
+  side.innerHTML=h;
+  for (const f of FIELDS){ if(f[1]===null) continue; const k=f[0];
+    const r=document.getElementById("r_"+k), n=document.getElementById("n_"+k); inputs[k]=[r,n];
+    const set=v=>{ v=parseFloat(v); if(isNaN(v))return; S[k]=v; sync(); draw(); };
+    r.oninput=()=>set(r.value); n.oninput=()=>set(n.value);
+  }
+  for (const grp of [["portrait","pr_","pn_"],["name","nr_","nn_"]]) for (const k of ["x","y","w","h"]){
+    const r=document.getElementById(grp[1]+k), n=document.getElementById(grp[2]+k);
+    const set=v=>{ v=parseFloat(v); if(isNaN(v))return; S[grp[0]][k]=Math.round(v); sync(); draw(); };
+    r.oninput=()=>set(r.value); n.oninput=()=>set(n.value);
+  }
+  document.getElementById("names").oninput=e=>{ S.names=e.target.value.split("\n"); draw(); };
+  for (const k of ["cBg","cSlot","cSlotLine","cNum","cHead","cCursor","cPortrait","cName","cNameText"])
+    document.getElementById("c_"+k).oninput=e=>{ S[k]=e.target.value; draw(); };
+  document.getElementById("bAuto").onclick=autoRows;
+  document.getElementById("bAlign").onclick=()=>{ S.name.x=S.portrait.x; S.name.w=S.portrait.w; S.name.y=S.portrait.y+S.portrait.h+6; sync(); draw(); };
+}
+function sync(){
+  for (const f of FIELDS){ if(f[1]===null) continue; const k=f[0]; inputs[k][0].value=S[k]; inputs[k][1].value=S[k]; }
+  for (const [g,a,b] of [["portrait","pr_","pn_"],["name","nr_","nn_"]]) for (const k of ["x","y","w","h"]){ document.getElementById(a+k).value=S[g][k]; document.getElementById(b+k).value=S[g][k]; }
+  const ta=document.getElementById("names"); if(document.activeElement!==ta) ta.value=S.names.join("\n");
+  for (const k of ["cBg","cSlot","cSlotLine","cNum","cHead","cCursor","cPortrait","cName","cNameText"]) document.getElementById("c_"+k).value=S[k];
+  localStorage.setItem("ikemenLayout",JSON.stringify(S));
+}
+
+/* ---------- geometria (igual ao start.lua) ---------- */
+function totalRows(){ return S.universes*S.rowsPerUniverse; }
+function pitch(){ return S.slotSize+S.slotSpacing; }
+function rowY(row){ // row 0-based, y relativo ao topo da 1ª linha (inclui espaços entre universos)
+  const done=Math.floor(row/S.rowsPerUniverse);
+  return row*pitch()+done*(S.universeGap+S.headerHeight);
+}
+function layoutRects(scrollRow){
+  const out={slots:[],heads:[]};
+  const first=rowY(scrollRow), top=S.gridTop+S.headerHeight;
+  const last=Math.min(totalRows(), scrollRow+S.visibleRows);
+  for (let r=scrollRow;r<last;r++){
+    const y=top+rowY(r)-first, u=Math.floor(r/S.rowsPerUniverse), rr=r%S.rowsPerUniverse;
+    for (let c=0;c<S.columns;c++) out.slots.push({x:S.gridLeft+c*pitch(),y,u,idx:rr*S.columns+c+1,r,c});
+    if (rr===0) out.heads.push({u,y:y-S.headerHeight});
+  }
+  return out;
+}
+function autoRows(){
+  const avail=S.resH-S.gridTop-S.headerHeight; let best=1;
+  for (let n=1;n<=totalRows();n++){ // maior n que cabe a partir da linha 0
+    const h=rowY(n-1)+S.slotSize; if (h<=avail) best=n;
+  }
+  S.visibleRows=best; sync(); draw();
+}
+
+/* ---------- desenho ---------- */
+const cv=document.getElementById("cv"), ctx=cv.getContext("2d");
+let scrollRow=0, mouse=null, drag=null, scale=1;
+function fit(){
+  const st=document.getElementById("stage"); const sw=st.clientWidth-24, sh=st.clientHeight-24;
+  scale=Math.min(sw/S.resW, sh/S.resH); if(!(scale>0)) scale=1;
+  cv.width=S.resW; cv.height=S.resH; cv.style.width=Math.round(S.resW*scale)+"px"; cv.style.height=Math.round(S.resH*scale)+"px";
+}
+function draw(){
+  fit();
+  const maxScroll=Math.max(0,totalRows()-S.visibleRows); scrollRow=Math.max(0,Math.min(maxScroll,scrollRow));
+  ctx.fillStyle=S.cBg; ctx.fillRect(0,0,S.resW,S.resH);
+  const L=layoutRects(scrollRow);
+  // cabeçalhos
+  ctx.textBaseline="top"; ctx.fillStyle=S.cHead;
+  const fs=Math.max(6,Math.round(S.headerHeight*0.6*Math.max(0.4,S.headerScale/0.55)));
+  ctx.font=`${fs}px system-ui,Segoe UI,sans-serif`;
+  for (const h of L.heads){ const t=(S.names[h.u]&&S.names[h.u].trim())?S.names[h.u]:"UNIVERSO "+(h.u+1); ctx.fillText(t.toUpperCase(),S.gridLeft,h.y+Math.max(0,(S.headerHeight-fs)/2-1)); }
+  // slots
+  const nfs=Math.max(6,Math.round(S.slotSize*0.32)); ctx.font=`${nfs}px system-ui,sans-serif`; ctx.textAlign="center"; ctx.textBaseline="middle";
+  let hover=null;
+  for (const s of L.slots){
+    ctx.fillStyle=S.cSlot; ctx.fillRect(s.x,s.y,S.slotSize,S.slotSize);
+    if (S.slotSpacing===0){ ctx.strokeStyle=S.cSlotLine; ctx.lineWidth=1; ctx.strokeRect(s.x+.5,s.y+.5,S.slotSize-1,S.slotSize-1); }
+    ctx.fillStyle=S.cNum; ctx.fillText(String(s.idx),s.x+S.slotSize/2,s.y+S.slotSize/2);
+    if (mouse && mouse.x>=s.x&&mouse.x<s.x+S.slotSize&&mouse.y>=s.y&&mouse.y<s.y+S.slotSize) hover=s;
+  }
+  ctx.textAlign="left";
+  if (hover){ ctx.strokeStyle=S.cCursor; ctx.lineWidth=Math.max(2,S.slotSize/14); ctx.strokeRect(hover.x+1,hover.y+1,S.slotSize-2,S.slotSize-2); }
+  // retrato
+  const P=S.portrait; ctx.fillStyle=S.cPortrait; ctx.fillRect(P.x,P.y,P.w,P.h);
+  ctx.strokeStyle=S.cSlotLine; ctx.lineWidth=1; ctx.strokeRect(P.x+.5,P.y+.5,P.w-1,P.h-1);
+  ctx.fillStyle=S.cNum; ctx.textAlign="center"; ctx.textBaseline="middle"; ctx.font="16px system-ui,sans-serif"; ctx.fillText("RETRATO",P.x+P.w/2,P.y+P.h/2); ctx.textAlign="left";
+  const N=S.name; ctx.fillStyle=S.cName; ctx.fillRect(N.x,N.y,N.w,N.h);
+  ctx.fillStyle=S.cNameText; ctx.textAlign="center"; ctx.font=Math.max(10,Math.round(N.h*0.5))+"px system-ui,sans-serif"; ctx.fillText("NOME DO PERSONAGEM",N.x+N.w/2,N.y+N.h/2); ctx.textAlign="left";
+  // alças de redimensionar
+  for (const R of [P,N]){ ctx.fillStyle="#2f6fed"; ctx.fillRect(R.x+R.w-8,R.y+R.h-8,8,8); }
+  // contorno da grelha e do viewport
+  const gb=gridBounds(); ctx.strokeStyle="#2f6fed55"; ctx.setLineDash([4,4]); ctx.strokeRect(gb.x-.5,gb.y-.5,gb.w+1,gb.h+1); ctx.setLineDash([]);
+  if (gb.y+gb.h>S.resH) ctx.fillStyle="#ff5a5a", ctx.fillText("",0,0);
+  document.getElementById("info").textContent=`Linha inicial ${scrollRow+1}/${totalRows()} · grelha ${gb.w}×${gb.h}px`+(gb.y+gb.h>S.resH?" · ⚠ passa da altura da tela":"")+(gb.x+gb.w>P.x?" · ⚠ encosta no retrato":"");
+}
+function gridBounds(){
+  const w=S.columns*pitch()-S.slotSpacing, last=Math.min(totalRows(),scrollRow+S.visibleRows);
+  const h=S.headerHeight+(rowY(last-1)-rowY(scrollRow))+S.slotSize;
+  return {x:S.gridLeft,y:S.gridTop,w,h};
+}
+
+/* ---------- mouse ---------- */
+function pos(e){ const r=cv.getBoundingClientRect(); return {x:(e.clientX-r.left)/scale,y:(e.clientY-r.top)/scale}; }
+function hit(R,p){ return p.x>=R.x&&p.x<R.x+R.w&&p.y>=R.y&&p.y<R.y+R.h; }
+function handle(R,p){ return p.x>=R.x+R.w-12&&p.x<=R.x+R.w+2&&p.y>=R.y+R.h-12&&p.y<=R.y+R.h+2; }
+cv.addEventListener("mousedown",e=>{
+  const p=pos(e), P=S.portrait, N=S.name, g=gridBounds();
+  if (handle(N,p)) drag={t:"name",m:"size",p,o:{...N}};
+  else if (handle(P,p)) drag={t:"portrait",m:"size",p,o:{...P}};
+  else if (hit(N,p)) drag={t:"name",m:"move",p,o:{...N}};
+  else if (hit(P,p)) drag={t:"portrait",m:"move",p,o:{...P}};
+  else if (hit({x:g.x,y:g.y,w:g.w,h:g.h},p)) drag={t:"grid",m:"move",p,o:{x:S.gridLeft,y:S.gridTop}};
+});
+window.addEventListener("mousemove",e=>{
+  const p=pos(e); mouse=p;
+  if (drag){
+    const dx=Math.round(p.x-drag.p.x), dy=Math.round(p.y-drag.p.y);
+    if (drag.t==="grid"){ S.gridLeft=Math.max(0,drag.o.x+dx); S.gridTop=Math.max(0,drag.o.y+dy); }
+    else { const R=S[drag.t]; if(drag.m==="move"){R.x=drag.o.x+dx;R.y=drag.o.y+dy;} else {R.w=Math.max(20,drag.o.w+dx);R.h=Math.max(10,drag.o.h+dy);} }
+    sync();
+  }
+  draw();
+});
+window.addEventListener("mouseup",()=>{drag=null;});
+cv.addEventListener("mouseleave",()=>{mouse=null;draw();});
+cv.addEventListener("wheel",e=>{ e.preventDefault(); scrollRow+= e.deltaY>0?1:-1; draw(); },{passive:false});
+window.addEventListener("resize",draw);
+
+/* ---------- exportação ---------- */
+function luaStr(s){ return "'"+String(s).replace(/\\/g,"\\\\").replace(/'/g,"\\'")+"'"; }
+function exportLua(){
+  const cols=S.columns, per=S.rowsPerUniverse*cols;
+  let g=""; for (let i=0;i<S.universes;i++){ const n=(S.names[i]&&S.names[i].trim())?S.names[i].trim():"Universo "+(i+1); g+=`\t\t{name = ${luaStr(n)}, slots = ${per}},\n`; }
+  return `-- Gerado pelo Editor de layout da selecao (Ikemen GO)
+-- Resolucao do screenpack: ${S.resW}x${S.resH}
+-- Cole em data/ikemen1/roster-layout.lua
+return {
+	universes = ${S.universes}, columns = ${cols}, rowsPerUniverse = ${S.rowsPerUniverse},
+	slotSize = ${S.slotSize}, slotSpacing = ${S.slotSpacing},
+	headerHeight = ${S.headerHeight}, headerScale = ${S.headerScale},
+	universeGap = ${S.universeGap},
+	gridLeft = ${S.gridLeft}, gridTop = ${S.gridTop},
+	visibleRows = ${S.visibleRows},
+	universeGroups = {
+${g}	},
+}
+`;
+}
+function exportSys(){
+  const P=S.portrait,N=S.name,cx=Math.round(P.x+P.w/2),cy=Math.round(P.y+P.h/2);
+  const nx=Math.round(N.x+N.w/2), ny=Math.round(N.y+N.h/2+N.h*0.25);
+  return `; ---- [Select Info] do system.def (retrato grande e nome do P1) ----
+; Substitua/ajuste estas linhas. O resto da grelha (tamanho, espacamento) o start.lua aplica sozinho.
+p1.face.window = ${P.x},${P.y}, ${P.x+P.w},${P.y+P.h}
+p1.face.offset = ${cx},${cy}
+p1.name.offset = ${nx},${ny}
+
+; Se quiser o P2 espelhado do outro lado (largura da tela ${S.resW}):
+;p2.face.window = ${S.resW-P.x-P.w},${P.y}, ${S.resW-P.x},${P.y+P.h}
+;p2.face.offset = ${S.resW-cx},${cy}
+;p2.name.offset = ${S.resW-nx},${ny}
+`;
+}
+const dlg=document.getElementById("dlg"); let dName="";
+function show(title,hint,text,file){ document.getElementById("dTitle").textContent=title; document.getElementById("dHint").textContent=hint; document.getElementById("dText").value=text; dName=file; dlg.showModal(); }
+document.getElementById("bExport").onclick=()=>show("roster-layout.lua","Copie e cole em data/ikemen1/roster-layout.lua (ou baixe o arquivo).",exportLua(),"roster-layout.lua");
+document.getElementById("bSys").onclick=()=>show("Trechos do system.def","Cole dentro da secao [Select Info] do seu system.def, trocando as linhas equivalentes.",exportSys(),"system-select-info.txt");
+document.getElementById("dCopy").onclick=async()=>{ const t=document.getElementById("dText"); t.select(); try{await navigator.clipboard.writeText(t.value);}catch(e){document.execCommand("copy");} };
+document.getElementById("dSave").onclick=()=>download(dName,document.getElementById("dText").value);
+document.getElementById("dClose").onclick=()=>dlg.close();
+function download(name,text){ const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([text],{type:"text/plain"})); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); }
+document.getElementById("bSave").onclick=()=>download("layout-projeto.json",JSON.stringify(S,null,2));
+const fileIn=document.getElementById("fileIn"); let mode="";
+document.getElementById("bLoad").onclick=()=>{mode="json";fileIn.click();};
+document.getElementById("bImport").onclick=()=>{mode="lua";fileIn.click();};
+fileIn.onchange=async()=>{
+  const f=fileIn.files[0]; if(!f)return; const t=await f.text(); fileIn.value="";
+  try{
+    if (mode==="json"||f.name.endsWith(".json")){ Object.assign(S,JSON.parse(t)); }
+    else {
+      const num=k=>{const m=t.match(new RegExp("\\b"+k+"\\s*=\\s*(-?[\\d.]+)"));return m?parseFloat(m[1]):undefined;};
+      for (const k of ["universes","columns","rowsPerUniverse","slotSize","slotSpacing","headerHeight","headerScale","universeGap","gridLeft","gridTop","visibleRows"]){ const v=num(k); if(v!==undefined) S[k]=v; }
+      const names=[...t.matchAll(/name\s*=\s*(['"])(.*?)\1\s*,\s*slots/g)].map(m=>m[2]); if(names.length){ S.names=names; S.universes=names.length; }
+    }
+    sync(); draw();
+  }catch(e){ alert("Não consegui ler o arquivo: "+e.message); }
+};
+document.getElementById("bReset").onclick=()=>{ if(confirm("Restaurar todos os valores padrão?")){ S=JSON.parse(JSON.stringify(DEFAULT)); scrollRow=0; sync(); draw(); } };
+
+build(); sync(); draw();
+</script>
+</body>
+</html>
