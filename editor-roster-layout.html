@@ -186,5 +186,82 @@ el("reset").onclick=()=>{if(confirm("Restaurar os valores de referência?")){S=s
 document.querySelectorAll("input,select,textarea").forEach(x=>x.addEventListener("input",()=>{readForm();preview();renderLua()}));
 writeForm();
 </script>
+
+<style>
+/* Manipulação direta na pré-visualização */
+#panel,#grid,#portrait,#name{touch-action:none;cursor:move}
+#panel{outline:1px dashed #8eb7ff;outline-offset:2px}
+#grid{outline:1px dashed #8eb7ff;outline-offset:3px}
+#portrait,#name{outline:1px dashed #8eb7ff;outline-offset:2px}
+.drag-handle{position:absolute;width:13px;height:13px;background:#fff;border:2px solid #3478e5;border-radius:3px;right:-7px;bottom:-7px;z-index:5;cursor:nwse-resize;touch-action:none}
+.drag-tip{color:#9fb5d8;font-size:12px;margin:6px 0}
+</style>
+<script>
+/* Prévia com elementos reposicionados sem acumular cabeçalhos. */
+function preview(){
+ const panel=el("panel"),grid=el("grid"),headers=el("headers"),portrait=el("portrait"),name=el("name"),f=.5;
+ panel.style.left=S.panelX*f+"px";panel.style.top=S.panelY*f+"px";
+ panel.style.width=S.panelW*f+"px";panel.style.height=S.panelH*f+"px";
+ panel.style.background=S.backgroundMode==="dark"?S.backgroundClearColor:S.panelColor;
+ panel.style.opacity=String(Math.max(0,Math.min(255,S.panelAlpha))/255);
+ grid.style.left=S.gridLeft*f+"px";grid.style.top=(S.gridTop+S.headerHeight)*f+"px";
+ grid.style.gridTemplateColumns="repeat("+S.columns+", "+(S.slotSize*f)+"px)";
+ grid.style.gap=S.slotSpacing*f+"px";grid.innerHTML="";
+ for(let i=0;i<Math.min(S.visibleRows*S.columns,200);i++){const d=document.createElement("div");d.className="slot";d.textContent=String(i+1);grid.appendChild(d)}
+ headers.innerHTML="";
+ (S.groups||[]).forEach((g,i)=>{const d=document.createElement("div");d.className="group";d.textContent=g;d.style.left=S.gridLeft*f+"px";d.style.top=(S.gridTop+i*(S.rowsPerUniverse*S.slotSize+S.headerHeight+S.universeGap))*f+"px";headers.appendChild(d)});
+ portrait.style.left=S.portraitX*f+"px";portrait.style.top=S.portraitY*f+"px";portrait.style.width=S.portraitW*f+"px";portrait.style.height=S.portraitH*f+"px";
+ name.style.left=S.nameX*f+"px";name.style.top=S.nameY*f+"px";name.style.width=S.nameW*f+"px";name.style.height=S.nameH*f+"px";
+}
+function syncField(key,value){S[key]=Math.round(value*100)/100;const node=el(key);if(node)node.value=S[key];renderLua()}
+function addResizeHandle(node){if(!node.querySelector(":scope > .drag-handle")){const h=document.createElement("div");h.className="drag-handle";h.title="Arrastar para redimensionar";node.appendChild(h)}}
+function setupDirectManipulation(){
+ const screen=el("screen"),f=.5;
+ const targets=[
+  {node:el("panel"),x:"panelX",y:"panelY",w:"panelW",h:"panelH"},
+  {node:el("grid"),x:"gridLeft",y:"gridTop",resize:"slotSize"},
+  {node:el("portrait"),x:"portraitX",y:"portraitY",w:"portraitW",h:"portraitH"},
+  {node:el("name"),x:"nameX",y:"nameY",w:"nameW",h:"nameH"}
+ ];
+ targets.forEach(t=>{
+  addResizeHandle(t.node);
+  t.node.addEventListener("pointerdown",ev=>{
+   if(ev.button!==0)return;
+   const resizing=ev.target.classList.contains("drag-handle");
+   ev.preventDefault();ev.stopPropagation();t.node.setPointerCapture(ev.pointerId);
+   const startX=ev.clientX,startY=ev.clientY;
+   const rect=t.node.getBoundingClientRect();
+   const initial={x:S[t.x],y:S[t.y],w:t.w?S[t.w]:rect.width/f,h:t.h?S[t.h]:rect.height/f,size:t.resize?S[t.resize]:0};
+   const move=e=>{
+    const dx=(e.clientX-startX)/f,dy=(e.clientY-startY)/f;
+    if(resizing){
+     if(t.w) t.node.style.width=Math.max(20,(initial.w*f+dx*f))+"px";
+     if(t.h) t.node.style.height=Math.max(20,(initial.h*f+dy*f))+"px";
+     if(t.resize){const size=Math.max(8,initial.size+dx/Math.max(1,S.columns));t.node.style.gridTemplateColumns="repeat("+S.columns+", "+(size*f)+"px)";t.node.querySelectorAll(".slot").forEach(s=>{s.style.width=size*f+"px";s.style.height=size*f+"px"})}
+    }else{
+     t.node.style.left=(initial.x+dx)*f+"px";t.node.style.top=(initial.y+dy)*f+"px";
+    }
+   };
+   const end=e=>{
+    t.node.removeEventListener("pointermove",move);t.node.removeEventListener("pointerup",end);
+    const dx=(e.clientX-startX)/f,dy=(e.clientY-startY)/f;
+    if(resizing){
+     if(t.w)syncField(t.w,Math.max(20,initial.w+dx));
+     if(t.h)syncField(t.h,Math.max(20,initial.h+dy));
+     if(t.resize)syncField(t.resize,Math.max(8,initial.size+dx/Math.max(1,S.columns)));
+    }else{
+     syncField(t.x,initial.x+dx);syncField(t.y,initial.y+dy);
+    }
+    preview();renderLua();
+   };
+   t.node.addEventListener("pointermove",move);t.node.addEventListener("pointerup",end);
+  });
+ });
+}
+const directHelp=document.createElement("p");directHelp.className="drag-tip";directHelp.textContent="Edição direta: arrasta a janela, a grelha, o retrato ou o nome. Usa o quadrado no canto inferior direito para redimensionar. As alterações actualizam os campos e o Lua.";
+el("screen").parentElement.insertBefore(directHelp,el("screen"));
+preview();setupDirectManipulation();
+</script>
+
 </body>
 </html>
