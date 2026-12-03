@@ -1,0 +1,34 @@
+Version: mouse-edition
+Build Time: 2026.12.03
+Platform: windows (amd64)
+OpenGL 3.3
+RAM in Use: 115 MB / OS Reserved: 251 MB
+Active Goroutines: 3
+Timestamp: 2026-12-03 19:03:23
+
+Engine error
+
+Error: .\external\script\start.lua:4149: cannot perform add operation between nil and number
+stack traceback:
+	.\external\script\start.lua:4149: in function 'f_selectMenu'
+	.\external\script\start.lua:3222: in function 'f_selectScreen'
+	.\external\script\start.lua:1959: in function 'f'
+	external/script/main.lua:2914: in function 'loop'
+	external/script/main.lua:3019: in function 'loop'
+	external/script/main.lua:4366: in main chunk
+	[G]: ?
+
+Go stack traceback:
+goroutine 1 [running, locked to thread]:
+runtime/debug.Stack()
+	runtime/debug/stack.go:26 +0x5e
+main.handlePanic({0x7ff7d72b5398, 0x2a6540d9a580})
+	github.com/ikemen-engine/Ikemen-GO/src/main.go:402 +0x3a5
+main.realMain.func1()
+	github.com/ikemen-engine/Ikemen-GO/src/main.go:66 +0x1d
+panic({0x7ff7d72b5398?, 0x2a6540d9a580?})
+	runtime/panic.go:859 +0x125
+main.realMain()
+	github.com/ikemen-engine/Ikemen-GO/src/main.go:232 +0x57e
+main.main()
+	github.com/ikemen-engine/Ikemen-GO/src/main.go:59 +0xf
