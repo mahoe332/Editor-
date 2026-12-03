@@ -1,0 +1,33 @@
+Version: mouse-edition
+Build Time: 2026.12.03
+Platform: windows (amd64)
+OpenGL 3.3
+RAM in Use: 142 MB / OS Reserved: 257 MB
+Active Goroutines: 3
+Timestamp: 2026-12-03 19:01:00
+
+Engine error
+
+Error: .\external\script\start.lua:3152: attempt to index a non-table object(userdata) with key 'x1'
+stack traceback:
+	.\external\script\start.lua:3152: in function 'f_selectScreen'
+	.\external\script\start.lua:1959: in function 'f'
+	external/script/main.lua:2914: in function 'loop'
+	external/script/main.lua:3019: in function 'loop'
+	external/script/main.lua:4366: in main chunk
+	[G]: ?
+
+Go stack traceback:
+goroutine 1 [running, locked to thread]:
+runtime/debug.Stack()
+	runtime/debug/stack.go:26 +0x5e
+main.handlePanic({0x7ff7d72b5398, 0x172cf7cefb00})
+	github.com/ikemen-engine/Ikemen-GO/src/main.go:402 +0x3a5
+main.realMain.func1()
+	github.com/ikemen-engine/Ikemen-GO/src/main.go:66 +0x1d
+panic({0x7ff7d72b5398?, 0x172cf7cefb00?})
+	runtime/panic.go:859 +0x125
+main.realMain()
+	github.com/ikemen-engine/Ikemen-GO/src/main.go:232 +0x57e
+main.main()
+	github.com/ikemen-engine/Ikemen-GO/src/main.go:59 +0xf
