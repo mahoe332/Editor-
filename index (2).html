@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="pt-PT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ikemen GO · Editor de Universos</title>
+<style>
+:root{color-scheme:dark;--bg:#101319;--panel:#191f29;--line:#343d4b;--muted:#9ba8b8;--accent:#66b7ff;--slot:52px;--cols:7}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:#edf3fa;font:14px/1.4 system-ui,Segoe UI,sans-serif}
+header{min-height:58px;display:flex;align-items:center;gap:9px;padding:9px 16px;border-bottom:1px solid var(--line);background:#151a22;position:sticky;top:0;z-index:5;flex-wrap:wrap}
+header strong{font-size:16px}header span,.help{color:var(--muted)}header .push{flex:1}
+button,.filebtn{background:#263548;color:#edf3fa;border:1px solid #42536a;border-radius:6px;padding:8px 10px;cursor:pointer;font:inherit}button:hover,.filebtn:hover{border-color:var(--accent)}button.primary{background:#145b91}button.danger{background:#4b252b;border-color:#71404a}
+main{display:grid;grid-template-columns:minmax(550px,1fr) 330px;gap:14px;padding:14px;max-width:1600px;margin:auto}
+.workspace{background:#0b0e13;border:1px solid var(--line);border-radius:8px;padding:10px;min-height:calc(100vh - 95px);overflow:auto}
+.canvas{display:flex;align-items:flex-start;gap:14px;min-width:max-content}.universes{width:max-content;max-width:none;flex:none}
+.universe{margin:0 0 var(--ugap,5px)}.universe-title{min-height:24px;border:1px solid #64748b;background:#283344;display:flex;align-items:center;gap:7px;padding:3px 6px;margin-bottom:1px}
+.universe-title input{background:transparent;border:0;color:#edf3fa;font-weight:700;font-size:12px;flex:1;min-width:100px;padding:2px}.universe-actions{display:flex;gap:4px}.universe-actions button{padding:3px 7px;font-size:11px}
+.slots{display:grid;grid-template-columns:repeat(var(--cols),var(--slot));grid-auto-rows:var(--slot);gap:var(--sgap,1px)}
+.slot{position:relative;border:1px solid #3b4655;background:#1a222d;min-width:0;cursor:pointer;display:flex;align-items:center;justify-content:center;text-align:center;padding:2px;overflow:hidden}
+.slot.empty{background:#11161e;border-style:dashed;color:#657386}.slot.selected{outline:2px solid #72c4ff;outline-offset:-2px;background:#1c3c55}.slot.dragover{background:#285b78}
+.slot img{width:100%;height:100%;object-fit:contain;opacity:.88}.slot small{position:absolute;top:2px;left:3px;color:#8c9bad;font-size:9px;z-index:1}.slot .slotname{font-size:10px;line-height:1.15;overflow-wrap:anywhere;max-height:34px}
+.preview{width:var(--portrait-w,230px);flex:none;position:sticky;top:76px}.portrait{height:var(--portrait-h,218px);border:1px solid #64748b;background:#141b25;display:flex;align-items:center;justify-content:center;overflow:hidden;color:#77879a}.portrait img{width:100%;height:100%;object-fit:contain}.charname{min-height:36px;border:1px solid #64748b;margin-top:1px;background:#283344;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:700;padding:4px;overflow-wrap:anywhere}
+aside{display:flex;flex-direction:column;gap:12px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px}.panel h2{font-size:14px;margin:0 0 10px}
+label{display:block;color:var(--muted);font-size:12px;margin:8px 0 4px}input[type=text],input[type=number]{width:100%;background:#0f141c;border:1px solid #394555;color:#edf3fa;border-radius:5px;padding:8px;font:inherit}input[type=file]{width:100%;font-size:12px;color:var(--muted)}
+.row{display:flex;gap:7px}.row>*{flex:1;min-width:0}.library{max-height:190px;overflow:auto;display:flex;flex-direction:column;gap:4px}
+.libitem{border:1px solid #354050;border-radius:5px;padding:6px 8px;cursor:grab;background:#121923;overflow-wrap:anywhere;display:flex;align-items:center;gap:8px}.libitem img{width:36px;height:36px;object-fit:contain;background:#0b0e13}.libitem small{display:block;color:var(--muted)}
+.status{color:#a9d8ff;min-height:18px;font-size:12px}
+@media(max-width:1000px){main{grid-template-columns:1fr}.workspace{min-height:480px}aside{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style></head><body>
+<header><strong>IKEMEN GO · EDITOR DE UNIVERSOS</strong><span>Universos e grelhas configuráveis</span><div class="push"></div>
+<button id="new">Novo</button><button id="save">Guardar projeto</button><label class="filebtn" style="margin:0">Abrir projeto<input id="open" type="file" accept=".json" hidden></label><button class="primary" id="export">Exportar para Ikemen</button></header>
+<main><section class="workspace"><div class="canvas"><div class="universes" id="universes"></div><div class="preview"><div class="portrait" id="portrait">Seleciona um personagem</div><div class="charname" id="previewName">Nenhum personagem</div></div></div></section>
+<aside>
+<section class="panel"><h2>Slot selecionado</h2><div id="info" class="help"></div>
+<label>Caminho relativo à pasta chars/</label><input id="path" type="text" placeholder="Ex.: KFM/kfm.def">
+<label>Nome apresentado</label><input id="name" type="text" placeholder="Nome do personagem">
+<label>Palco (opcional)</label><input id="stage" type="text" placeholder="stages/kfm.def ou random">
+<div class="row" style="margin-top:9px"><button class="primary" id="apply">Aplicar</button><button id="clear">Esvaziar slot</button></div>
+<label>Imagem de pré-visualização (PNG/JPG/WebP)</label><input id="image" type="file" accept="image/*"><div class="row" style="margin-top:7px"><button id="removeImage">Usar retrato original</button><button id="exportImage">Exportar retrato para o jogo</button></div>
+<p class="help">A imagem escolhida é guardada no projeto e serve de pré-visualização no editor. O jogo continua a usar o retrato do próprio personagem.</p></section>
+<section class="panel"><h2>Área do personagem</h2>
+<label>Largura da área (px)</label><input id="portraitW" type="number" min="40" max="900" value="230">
+<label>Altura da área (px)</label><input id="portraitH" type="number" min="40" max="900" value="218">
+<label>Escala do sprite (%)</label><input id="portraitScale" type="number" min="10" max="300" value="45">
+<p class="help">A largura e a altura definem a janela onde o retrato é mostrado no jogo. A escala controla o tamanho do sprite dentro dessa janela. O nome acompanha a largura da área.</p></section>
+<section class="panel"><h2>Universos e grelha</h2>
+<label>Colunas por linha</label><input id="cols" type="number" min="1" max="30" value="7">
+<div class="row"><div><label>Tamanho visual do slot no editor</label><input id="slotSize" type="number" min="16" max="120" value="52"></div><div><label>Espaço entre slots (px)</label><input id="sg" type="number" min="0" max="30" value="1"></div></div>
+<div class="row"><div><label>Espaço entre universos (px)</label><input id="ug" type="number" min="0" max="80" value="5"></div><div><label>Posição X no jogo</label><input id="gx" type="number" value="0"></div></div>
+<label>Posição Y no jogo</label><input id="gy" type="number" value="44">
+<button id="addUniverse" class="primary" style="width:100%;margin-top:10px">+ Adicionar universo</button>
+<p class="help">Cada universo tem o seu próprio nome e número de slots. Usa os botões no cabeçalho de cada universo para acrescentar ou retirar slots.</p></section>
+<section class="panel"><h2>Biblioteca de personagens</h2><label>Importar select.def</label><input id="import" type="file" accept=".def,.txt">
+<p class="help">Importa primeiro o ficheiro atual para preservar as restantes secções ao exportar.</p>
+<label>Importar pasta chars/ (inclui imagens PNG extraídas)</label><input id="folder" type="file" webkitdirectory multiple>
+<label>Adicionar caminho manualmente</label><div class="row"><input id="newpath" type="text" placeholder="pasta/char.def"><button id="add">Adicionar</button></div>
+<div class="library" id="library"></div><p class="help">Arrasta um personagem da biblioteca para qualquer slot. Também podes arrastar slots para trocar personagens entre universos.</p></section>
+<section class="panel"><h2>Estado</h2><div class="status" id="status">Projeto novo.</div><p class="help">Exporta select.def e roster-layout.lua. Depois de instalada a integração, não precisas de recompilar para reorganizar a seleção.</p></section>
+</aside></main>
+<script>
+const $=id=>document.getElementById(id);
+let groups=Array.from({length:5},(_,i)=>({name:'Universo '+(i+1),slots:Array(35).fill(null)}));
+let lib=[],selected={g:0,s:0},pic=null,selectTemplate='';
+function say(s){$('status').textContent=s}
+function base(p){return (p.split('/').pop()||p).replace(/\.def$/i,'').replace(/\.zip$/i,'')}
+function norm(p){return p.trim().replace(/\\/g,'/').replace(/^chars\//i,'')}
+function flat(){return groups.flatMap(g=>g.slots)}
+function current(){return groups[selected.g]?.slots[selected.s]||null}
+function add(v){v.path=norm(v.path);if(!v.path)return;let old=lib.find(x=>x.path.toLowerCase()===v.path.toLowerCase());if(old)Object.assign(old,v);else lib.push(v)}
+function choose(g,s){selected={g,s};let v=current();$('path').value=v?.path||'';$('name').value=v?.name||'';$('stage').value=v?.stage||'';pic=v?.picture||null;render()}
+function render(){
+ document.documentElement.style.setProperty('--cols',Math.max(1,Math.min(30,Number($('cols').value)||7)));
+ document.documentElement.style.setProperty('--slot',(Math.max(16,Number($('slotSize').value)||52))+'px');
+ document.documentElement.style.setProperty('--sgap',(Math.max(0,Number($('sg').value)||0))+'px');
+ document.documentElement.style.setProperty('--ugap',(Math.max(0,Number($('ug').value)||0))+'px');
+ document.documentElement.style.setProperty('--portrait-w',(Math.max(40,Number($('portraitW').value)||230))+'px');
+ document.documentElement.style.setProperty('--portrait-h',(Math.max(40,Number($('portraitH').value)||218))+'px');
+ const root=$('universes');root.innerHTML='';
+ groups.forEach((group,g)=>{
+  const sec=document.createElement('section');sec.className='universe';
+  const head=document.createElement('div');head.className='universe-title';
+  const title=document.createElement('input');title.type='text';title.value=group.name;title.title='Nome deste universo';title.onchange=()=>{group.name=title.value.trim()||'Universo '+(g+1);title.value=group.name};
+  const actions=document.createElement('div');actions.className='universe-actions';
+  const plus=document.createElement('button');plus.textContent='+ Slot';plus.title='Adicionar slot';plus.onclick=()=>{group.slots.push(null);choose(g,group.slots.length-1);say('Slot adicionado a '+group.name)};
+  const minus=document.createElement('button');minus.textContent='− Slot';minus.title='Retirar último slot';minus.onclick=()=>{if(group.slots.length<=1){say('Cada universo precisa de pelo menos um slot.');return}let removed=group.slots.pop();if(selected.g===g&&selected.s>=group.slots.length)selected.s=group.slots.length-1;render();say('Último slot removido de '+group.name)};
+  const del=document.createElement('button');del.textContent='×';del.className='danger';del.title='Remover universo';del.disabled=groups.length<=1;del.onclick=()=>{if(!confirm('Remover o universo "'+group.name+'" e todos os seus slots?'))return;groups.splice(g,1);selected={g:0,s:0};render();say('Universo removido.')};
+  actions.append(plus,minus,del);head.append(title,actions);sec.append(head);
+  const grid=document.createElement('div');grid.className='slots';
+  group.slots.forEach((v,s)=>{
+   const el=document.createElement('div');el.className='slot'+(v?'':' empty')+(selected.g===g&&selected.s===s?' selected':'');el.draggable=!!v;
+   const no=document.createElement('small');no.textContent=s+1;el.append(no);
+   if(v?.picture){const im=document.createElement('img');im.src=v.picture;im.alt='';el.append(im)}else{const nm=document.createElement('div');nm.className='slotname';nm.textContent=v?.name||'Vazio';el.append(nm)}
+   el.onclick=()=>choose(g,s);
+   el.ondragstart=e=>e.dataTransfer.setData('text/plain','slot:'+g+':'+s);
+   el.ondragover=e=>{e.preventDefault();el.classList.add('dragover')};el.ondragleave=()=>el.classList.remove('dragover');
+   el.ondrop=e=>{e.preventDefault();el.classList.remove('dragover');const d=e.dataTransfer.getData('text/plain');if(d.startsWith('lib:'))group.slots[s]={...lib[+d.slice(4)]};else if(d.startsWith('slot:')){let [,fg,fs]=d.split(':').map(Number);[group.slots[s],groups[fg].slots[fs]]=[groups[fg].slots[fs],group.slots[s]]}choose(g,s);say('Slot atualizado.')};
+   grid.append(el)
+  });
+  sec.append(grid);root.append(sec)
+ });
+ details();library()
+}
+function details(){const v=current();$('info').textContent=(groups[selected.g]?.name||'')+' · Slot '+(selected.s+1)+' · '+(flat().length)+' slots no total';$('previewName').textContent=v?.name||'Nenhum personagem';const p=$('portrait');p.innerHTML='';if(v?.picture){const im=document.createElement('img');im.src=v.picture;im.alt=v.name||'Retrato';p.append(im)}else p.textContent=v?'Sem imagem própria importada.':'Seleciona um personagem'}
+function library(){const e=$('library');e.innerHTML='';lib.forEach((v,i)=>{const d=document.createElement('div');d.className='libitem';if(v.picture){const im=document.createElement('img');im.src=v.picture;d.append(im)}const wrap=document.createElement('div'),b=document.createElement('b'),s=document.createElement('small');b.textContent=v.name;s.textContent=v.path;wrap.append(b,s);d.append(wrap);d.draggable=true;d.ondragstart=x=>x.dataTransfer.setData('text/plain','lib:'+i);d.ondblclick=()=>{groups[selected.g].slots[selected.s]={...v};choose(selected.g,selected.s)};e.append(d)})}
+$('apply').onclick=()=>{const p=norm($('path').value);if(!p){say('Indica o caminho .def.');return}const v={...(current()||{}),path:p,name:$('name').value.trim()||base(p),stage:$('stage').value.trim(),picture:pic};groups[selected.g].slots[selected.s]=v;add({...v});render();say('Slot atualizado.')};
+$('clear').onclick=()=>{groups[selected.g].slots[selected.s]=null;pic=null;render();say('Slot esvaziado.')};
+$('image').onchange=async e=>{const f=e.target.files[0];if(!f)return;pic=await data(f);if(current())current().picture=pic;details();render();say('Imagem personalizada aplicada.')};
+$('removeImage').onclick=()=>{pic=null;if(current())delete current().picture;render();say('Imagem personalizada removida.')};
+$('exportImage').onclick=()=>{const v=current();if(!v?.picture){say('Este personagem não tem uma imagem personalizada/importada para exportar.');return}const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=im.naturalWidth;c.height=im.naturalHeight;c.getContext('2d').drawImage(im,0,0);c.toBlob(blob=>{if(!blob){say('Não foi possível converter a imagem.');return}const a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download='9000-1.png';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);say(v.spritePath?'Coloca 9000-1.png em chars/'+v.spritePath+'/':'Imagem exportada. Coloca-a na pasta PNG do ficheiro SFF do personagem.')},'image/png')};im.onerror=()=>say('Não foi possível abrir a imagem.');im.src=v.picture};
+function data(f){return new Promise(ok=>{const r=new FileReader();r.onload=()=>ok(r.result);r.readAsDataURL(f)})}
+$('add').onclick=()=>{const p=norm($('newpath').value);if(p){add({path:p,name:base(p),picture:autoImages[p.replace(/\.def$/i,'')]||null});$('newpath').value='';library()}};
+$('addUniverse').onclick=()=>{groups.push({name:'Novo universo',slots:Array(35).fill(null)});selected={g:groups.length-1,s:0};render();say('Novo universo criado.')};
+['cols','slotSize','sg','ug','portraitW','portraitH','portraitScale'].forEach(id=>$(id).onchange=render);
+$('folder').onchange=async e=>{
+ const files=Array.from(e.target.files),imageFiles=new Map();let n=0,images=0;
+ for(const f of files){const p=f.webkitRelativePath.replace(/^[^/]+\//,'').replace(/\\/g,'/');if(/\/9000-[01]\.png$/i.test('/'+p)){imageFiles.set(p,f);images++}}
+ for(const f of files){if(!/\.def$/i.test(f.name)||/^(system|fight|select)\.def$/i.test(f.name))continue;
+  const p=f.webkitRelativePath.replace(/^[^/]+\//,'').replace(/\\/g,'/'),txt=await f.text();
+  const section=(txt.match(/\[Files\]([\s\S]*?)(?=\n\s*\[|$)/i)||[])[1]||'';
+  const sprite=(section.match(/^\s*sprite\s*=\s*([^;\r\n]+)/im)||[])[1]?.trim().replace(/^["']|["']$/g,'')||'';
+  const spritePath=sprite?(p.includes('/')?p.slice(0,p.lastIndexOf('/')+1):'')+sprite:'';
+  let picture=null;if(spritePath){const portrait=imageFiles.get(spritePath+'/9000-1.png')||imageFiles.get(spritePath+'/9000-0.png');if(portrait)picture=await data(portrait)}
+  add({path:p,name:base(p),spritePath,picture});n++
+ }
+ library();render();say(n+' ficheiros .def adicionados; '+images+' PNG de retratos encontrados.')
+};
+function parse(t){let on=false,out=[];for(const raw of t.split(/\r?\n/)){const l=raw.trim();if(/^\[Characters\]/i.test(l)){on=true;continue}if(/^\[/.test(l)&&on)break;if(!on||!l||l[0]===';'||l.toLowerCase()==='slot {'||l==='}')continue;const a=l.split(',').map(x=>x.trim()),p=a[0];if(!p)continue;if(p.toLowerCase()==='randomselect'||p.toLowerCase()==='skipslot'){out.push(null);continue}const stage=a.slice(1).find(x=>/\.def$/i.test(x)||x.toLowerCase()==='random')||'';const extras=a.slice(1).filter(x=>x!==stage);const v={path:p,name:base(p),stage,extras,raw:l,picture:autoImages[p.replace(/\.def$/i,'')]||null};out.push(v);add(v)}return out}
+$('import').onchange=async e=>{const f=e.target.files[0];if(!f)return;selectTemplate=await f.text();const parsed=parse(selectTemplate);let at=0;for(const g of groups){g.slots=parsed.slice(at,at+g.slots.length);at+=g.slots.length}if(at<parsed.length){let rest=parsed.slice(at);groups[groups.length-1].slots.push(...rest)}selected={g:0,s:0};render();say(parsed.length+' entradas importadas para os universos existentes.')};
+function selectDef(){
+ const cols=Math.max(1,Number($('cols').value)||7),entries=[];
+ for(const g of groups){
+  for(const v of g.slots){if(!v){entries.push('randomselect');continue}const parts=[v.path];if(v.stage)parts.push(v.stage);if(v.extras?.length)parts.push(...v.extras);entries.push(parts.join(', '))}
+  const count=Math.max(1,g.slots.length),padded=Math.ceil(count/cols)*cols;
+  for(let i=g.slots.length;i<padded;i++)entries.push('skipslot')
+ }
+ const body=entries.join('\r\n');
+ if(selectTemplate){const match=/^\s*\[Characters\]\s*$/im.exec(selectTemplate);if(match){const headerEnd=selectTemplate.indexOf('\n',match.index)+1;const nextRe=/^\s*\[[^\]]+\]\s*$/gm;nextRe.lastIndex=headerEnd;const next=nextRe.exec(selectTemplate);const sectionEnd=next?next.index:selectTemplate.length;const lines=selectTemplate.slice(headerEnd,sectionEnd).split(/\r?\n/);const firstEntry=lines.findIndex(line=>{const t=line.trim();return t!==''&&!t.startsWith(';')});const prefix=lines.slice(0,firstEntry<0?lines.length:firstEntry).join('\r\n');const tail=next?selectTemplate.slice(next.index):'\r\n[ExtraStages]\r\n';return selectTemplate.slice(0,headerEnd)+prefix+'\r\n'+body+'\r\n\r\n'+tail}}
+ return '; Generated by Ikemen GO Universe Editor\r\n\r\n[Characters]\r\n'+body+'\r\n\r\n[ExtraStages]\r\n'
+}
+function luaVal(v){if(Array.isArray(v))return '{'+v.map(luaVal).join(',')+'}';if(v&&typeof v==='object')return '{'+Object.entries(v).map(([k,x])=>k+'='+luaVal(x)).join(',')+'}';return typeof v==='string'?JSON.stringify(v):String(v)}
+function layout(){const num=id=>Number($(id).value)||0;const pw=Math.max(40,num('portraitW')||230),ph=Math.max(40,num('portraitH')||218),px=132,py=70,scale=Math.max(10,num('portraitScale')||45)/100;return '-- Generated by Ikemen GO Universe Editor\nreturn '+luaVal({columns:Math.max(1,num('cols')),universeGap:num('ug'),slotGap:num('sg'),visibleRows:20,gridX:num('gx'),gridY:num('gy'),cellWidth:16,cellHeight:16,viewport:{x1:0,y1:24,x2:430,y2:696},portraitOffset:[px+pw/2,py+ph/2],portraitScale:[scale,scale],portraitWindow:[px,py,px+pw,py+ph],nameOffset:[px+pw/2,py+ph+20],nameBoxSize:[pw,30],universeGroups:groups.map(g=>({name:g.name,slots:Math.ceil(Math.max(1,g.slots.length)/Math.max(1,num('cols')))*Math.max(1,num('cols'))}))})+'\n'}
+function dl(n,c){const a=document.createElement('a'),u=URL.createObjectURL(new Blob([c],{type:'text/plain'}));a.href=u;a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
+function project(){return {format:'ikemen-universe-editor',version:2,groups,library:lib,selectTemplate,layout:{cols:$('cols').value,slotSize:$('slotSize').value,sg:$('sg').value,ug:$('ug').value,gx:$('gx').value,gy:$('gy').value,portraitW:$('portraitW').value,portraitH:$('portraitH').value,portraitScale:$('portraitScale').value}}}
+$('save').onclick=()=>dl('projeto-ikemen.json',JSON.stringify(project(),null,2));
+$('open').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const p=JSON.parse(await f.text());if(p.format!=='ikemen-universe-editor')throw Error('Formato inválido');if(Array.isArray(p.groups))groups=p.groups;else if(Array.isArray(p.slots)){groups=Array.from({length:5},(_,i)=>({name:'Universo '+(i+1),slots:p.slots.slice(i*35,(i+1)*35)}))}lib=p.library||[];selectTemplate=p.selectTemplate||'';for(const [k,v] of Object.entries(p.layout||{})){const id=({cols:'cols',slotSize:'slotSize',sg:'sg',ug:'ug',gx:'gx',gy:'gy',portraitW:'portraitW',portraitH:'portraitH',portraitScale:'portraitScale'})[k];if(id&&$(id))$(id).value=v}selected={g:0,s:0};render();say('Projeto carregado.')}catch(x){say(x.message)}};
+$('export').onclick=()=>{dl('select.def',selectDef());dl('roster-layout.lua',layout());say('Exportados select.def e roster-layout.lua.')};
+$('new').onclick=()=>{if(confirm('Criar projeto novo?')){groups=Array.from({length:5},(_,i)=>({name:'Universo '+(i+1),slots:Array(35).fill(null)}));lib=[];selectTemplate='';selected={g:0,s:0};render();say('Novo projeto.')}};
+render();
+</script></body></html>
