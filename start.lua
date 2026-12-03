@@ -4160,11 +4160,19 @@ function start.f_selectMenu(side, cmd, player, member, selectState, demo)
 				for row = selectScrollRow + 1, math.min(motif.select_info.rows, selectScrollRow + selectViewportRows) do
 					for col = 1, motif.select_info.columns do
 						local cell = start.t_grid[row] and start.t_grid[row][col]
-						if mouseInside and cell and (cell.char ~= nil or motif.select_info.moveoveremptyboxes) and cell.skip ~= 1 and cell.hidden ~= 1 and cell.hidden ~= 2 then
-							local x1 = selectGridOriginX + cell.x
-							local y1 = selectGridOriginY + cell.y
-							if mx >= x1 and mx <= x1 + motif.select_info.cell.size[1]
-								and my >= y1 and my <= y1 + motif.select_info.cell.size[2] then
+						-- Some screenpacks leave coordinates unset for hidden/empty cells.
+						-- Only hit-test cells with complete numeric geometry.
+						local cellX = cell and tonumber(cell.x)
+						local cellY = cell and tonumber(cell.y)
+						if mouseInside and cell and cellX and cellY
+							and (cell.char ~= nil or motif.select_info.moveoveremptyboxes)
+							and cell.skip ~= 1 and cell.hidden ~= 1 and cell.hidden ~= 2 then
+							local x1 = selectGridOriginX + cellX
+							local y1 = selectGridOriginY + cellY
+							local cellW = tonumber(motif.select_info.cell.size[1]) or selectSlotSize
+							local cellH = tonumber(motif.select_info.cell.size[2]) or selectSlotSize
+							if mx >= x1 and mx <= x1 + cellW
+								and my >= y1 and my <= y1 + cellH then
 								start.c[player].selX, start.c[player].selY = col - 1, row - 1
 								mouseClick = getMousePressed("left")
 							end
