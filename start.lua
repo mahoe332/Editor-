@@ -809,7 +809,11 @@ function start.f_animGet(ref, side, member, params, velParams, loop, srcAnim)
 			local a = animGetPreloadedCharData(ref, anim, v[2], loop)
 			if a then
 				local charData = start.f_getCharData(ref)
-				local xscale = start.f_getCharData(ref).portraitscale * motif.info.localcoord[1] / start.f_getCharData(ref).localcoord
+				local charInfo = start.f_getCharData(ref)
+				-- Keep the large player-face preview proportional to the compact roster panel.
+				-- The character sprite itself is drawn separately and keeps its normal scale.
+				local portraitFit = 0.25
+				local xscale = portraitFit * charInfo.portraitscale * motif.info.localcoord[1] / charInfo.localcoord
 				local yscale = xscale
 				if v[2] == -1 then
 					xscale = xscale * (charData.cns_scale[1] or 1)
