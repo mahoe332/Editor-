@@ -22,22 +22,55 @@ local timerSelect = 0
 local cursorActive = {}
 local cursorDone = {}
 
--- Character-select viewport. Keep the roster inside the left half of the
--- active screenpack coordinate space instead of using fixed 640x690 coordinates.
+-- Optional layout exported by editor-layout-selecao.html.
+-- Put roster-layout.lua in data/ikemen1/. The fallback keeps the screenpack
+-- usable when no editor-generated file is present.
+local rosterLayout = {}
+local layoutOk, layoutData = pcall(require, 'data.ikemen1.roster-layout')
+if layoutOk and type(layoutData) == 'table' then
+	rosterLayout = layoutData
+end
+local function layoutValue(key, fallback)
+	local value = rosterLayout[key]
+	if type(value) == 'number' then return value end
+	return fallback
+end
 local selectScrollRow = 0
--- Match the 1280x720 roster editor layout: left roster, reserved header band.
-local selectGridOriginX = 20
-local selectGridOriginY = 68
+local selectGridOriginX = layoutValue('gridLeft', 20)
+local selectGridTop = layoutValue('gridTop', 50)
+local selectHeaderHeight = layoutValue('headerHeight', 18)
+local selectUniverseGap = layoutValue('universeGap', 5)
+local selectHeaderScale = layoutValue('headerScale', 0.55)
+local selectGridOriginY = selectGridTop + selectHeaderHeight
 local selectWindow = {
 	x1 = 0,
 	y1 = 0,
 	x2 = math.floor(motif.info.localcoord[1] * 0.5),
 	y2 = motif.info.localcoord[2]
 }
-local selectCellPitchY = motif.select_info.cell.size[2] + (motif.select_info.cell.spacing[2] or 0)
--- Fifteen rows fit in the viewport while allowing the five 5-row universes
--- to be browsed with the mouse wheel.
-local selectViewportRows = math.max(1, math.min(15, motif.select_info.rows))
+local selectCellPitchY = layoutValue('slotSize', motif.select_info.cell.size[2])
+	+ layoutValue('slotSpacing', motif.select_info.cell.spacing[2] or 0)
+local selectGroupGap = selectHeaderHeight + selectUniverseGap
+local selectViewportRows = math.max(1, math.min(
+	layoutValue('visibleRows', 15), motif.select_info.rows
+))
+-- Apply the right-side preview geometry from the editor's Lua export.
+if motif.select_info.p1 and motif.select_info.p1.face then
+	local face = motif.select_info.p1.face
+	local px, py = layoutValue('portraitX', nil), layoutValue('portraitY', nil)
+	local pw, ph = layoutValue('portraitW', nil), layoutValue('portraitH', nil)
+	if px and py and pw and ph then
+		face.window = {px, py, px + pw, py + ph}
+		face.offset = {px + pw / 2, py + ph / 2}
+	end
+end
+if motif.select_info.p1 then
+	local nx, ny = layoutValue('nameX', nil), layoutValue('nameY', nil)
+	local nw, nh = layoutValue('nameW', nil), layoutValue('nameH', nil)
+	if nx and ny then
+		motif.select_info.p1.name.offset = {nx + (nw or 0) / 2, ny + (nh or 0) * 0.75}
+	end
+end
 
 -- Keep cursor coordinates inside the actual selectable grid.
 -- This also repairs stale cursor positions restored from an older layout.
@@ -3050,10 +3083,11 @@ function start.f_selectScreen(demo)
 			local headingY = selectGridOriginY + headingRow * selectCellPitchY
 				+ math.floor(headingRow / 5) * 23 - 18
 			textImgReset(titleData)
-			textImgSetText(titleData, 'GRUPO ' .. universe)
+			local groupName = rosterLayout.universeGroups and rosterLayout.universeGroups[universe] and rosterLayout.universeGroups[universe].name or ('UNIVERSO ' .. universe)
+			textImgSetText(titleData, groupName)
 			textImgSetPos(titleData, selectGridOriginX, headingY)
 			textImgSetAlign(titleData, -1)
-			textImgSetScale(titleData, 0.20, 0.20)
+			textImgSetScale(titleData, selectHeaderScale, selectHeaderScale)
 			textImgDraw(titleData)
 		end
 		-- Restore the game-mode title text for subsequent screen transitions.
