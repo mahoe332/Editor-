@@ -3033,29 +3033,30 @@ function start.f_selectScreen(demo)
 				start.f_setSelectScroll(selectScrollRow + (wheelY < 0 and 1 or -1))
 			end
 		end
-		-- draw clearcolor
-		clearColor(motif.selectbgdef.bgclearcolor[1], motif.selectbgdef.bgclearcolor[2], motif.selectbgdef.bgclearcolor[3])
-		-- draw layerno = 0 backgrounds
-		bgDraw(motif.selectbgdef.BGDef, 0)
-		-- draw title
-		textImgDraw(motif.select_info.title.TextSpriteData)
-		-- Draw compact universe headings inside the roster panel.
-		-- Set absolute position and scale: AddPos would accumulate the screenpack's
-		-- original title offset and leave these labels clipped at the left edge.
-		local universeCount = math.ceil(motif.select_info.rows / 5)
+		-- Use a clean dark canvas instead of the original full-screen scenic background.
+		-- The roster and selected-character preview now form one compact selection UI.
+		clearColor(12, 14, 18)
+		-- Draw a small screen title and one compact heading for each universe.
 		local titleData = motif.select_info.title.TextSpriteData
+		textImgReset(titleData)
+		textImgSetText(titleData, 'SELECAO DE PERSONAGENS')
+		textImgSetPos(titleData, 20, 25)
+		textImgSetAlign(titleData, -1)
+		textImgSetScale(titleData, 0.30, 0.30)
+		textImgDraw(titleData)
+		local universeCount = math.ceil(motif.select_info.rows / 5)
 		for universe = 1, universeCount do
 			local headingRow = (universe - 1) * 5
 			local headingY = selectGridOriginY + headingRow * selectCellPitchY
 				+ math.floor(headingRow / 5) * 23 - 18
 			textImgReset(titleData)
-			textImgSetText(titleData, 'UNIVERSO ' .. universe)
-			textImgSetPos(titleData, math.floor(selectWindow.x2 / 2), headingY)
-			textImgSetAlign(titleData, 0)
-			textImgSetScale(titleData, 0.35, 0.35)
+			textImgSetText(titleData, 'GRUPO ' .. universe)
+			textImgSetPos(titleData, selectGridOriginX, headingY)
+			textImgSetAlign(titleData, -1)
+			textImgSetScale(titleData, 0.20, 0.20)
 			textImgDraw(titleData)
 		end
-		-- Restore the original title sprite completely for the next frame.
+		-- Restore the game-mode title text for subsequent screen transitions.
 		textImgReset(titleData)
 		local selectTitleText = motif.select_info.title.text[gameMode()]
 		if main.teamarcade then
