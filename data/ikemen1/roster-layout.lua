@@ -3,11 +3,11 @@
 return {
 	resW = 1280, resH = 720,
 	universes = 5, columns = 7, rowsPerUniverse = 5,
-	slotSize = 38, slotSpacing = 1,
+	slotSize = 34, slotSpacing = 2,
 	headerHeight = 18, headerScale = 0.55, universeGap = 5,
 	gridLeft = 20, gridTop = 50, visibleRows = 15,
-	portraitX = 650, portraitY = 46, portraitW = 310, portraitH = 583,
-	nameX = 650, nameY = 640, nameW = 310, nameH = 34,
+	portraitX = 700, portraitY = 46, portraitW = 500, portraitH = 560,
+	nameX = 700, nameY = 625, nameW = 500, nameH = 42,
 	universeGroups = {
 		{name = 'UNIVERSO 1', slots = 35},
 		{name = 'UNIVERSO 2', slots = 35},
