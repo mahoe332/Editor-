@@ -423,7 +423,7 @@ stage.done.snd = 100,1
 cancel.snd = 100,2
 portrait.spr = 9000,0
 portrait.offset = 0,0
-portrait.scale = .70,.70
+portrait.scale = .175,.175
 portrait.loading.spr = 1000,0
 portrait.loading.offset = 0,0
 portrait.loading.scale = .25,.25
@@ -478,10 +478,10 @@ p2.slot.snd = 100, 0
 
 ;Main big portraits
 p1.face.anim = 0                   ;Animated portraits
-p1.face.offset = 800,360
+p1.face.offset = 960,350
 p1.face.scale = 0.75,0.75
 p1.face.facing = 1
-p1.face.window = 650,46, 960,629
+p1.face.window = 650,46, 1278,629
 p1.face.applypal = 1               ;Display portrait with selected palette (requires shared palette)
 p1.face.layerno = 2
 
@@ -602,7 +602,7 @@ p2.face2.loading.yangle = -70
 p2.face2.loading.focallength = 400
 
 ;Name
-p1.name.offset = 800,650
+p1.name.offset = 960,650
 p1.name.font = 3,0,1, 210,210,255         ;Set to -1 for no display
 p1.name.spacing = 15,25                   ;Space between each name for players on the same team
 p1.name.layerno = 2
