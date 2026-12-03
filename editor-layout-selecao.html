@@ -54,6 +54,7 @@ const DEFAULT = {
   universes:5, columns:7, rowsPerUniverse:5,
   slotSize:49, slotSpacing:5, slotPortraitScale:0.46, slotBgScale:0.45, headerHeight:36, headerScale:0.55, universeGap:18, portraitScale:0.85,
   gridLeft:3, gridTop:6, visibleRows:10,
+  panelX:0, panelY:0, panelW:640, panelH:720, panelAlpha:210,
   portrait:{x:700,y:110,w:500,h:460},
   name:{x:700,y:590,w:500,h:60},
   names:["UNIVERSO 1","UNIVERSO 2","UNIVERSO 3","UNIVERSO 4","UNIVERSO 5"],
@@ -75,6 +76,7 @@ const FIELDS = [
  ["headerHeight","Altura do cabeçalho (px)",0,60,1],["headerScale","Escala do texto do cabeçalho",0.2,2,0.05],
  ["universeGap","Espaço entre universos (px)",0,60,1],
  ["Posição da grelha",null],
+ ["panelX","Janela: posição X",0,1280,1],["panelY","Janela: posição Y",0,720,1],["panelW","Janela: largura",160,1280,1],["panelH","Janela: altura",160,720,1],["panelAlpha","Opacidade da janela",0,255,1],
  ["gridLeft","Margem esquerda",0,800,1],["gridTop","Topo do 1º cabeçalho",0,600,1],["visibleRows","Linhas visíveis",1,60,1],
 ];
 const side = document.getElementById("side");
@@ -245,6 +247,8 @@ return {
 	portraitScale = ${S.portraitScale},
 	headerHeight = ${S.headerHeight}, headerScale = ${S.headerScale},
 	universeGap = ${S.universeGap},
+	panelX = ${S.panelX}, panelY = ${S.panelY}, panelW = ${S.panelW}, panelH = ${S.panelH},
+	panelAlpha = ${S.panelAlpha},
 	gridLeft = ${S.gridLeft}, gridTop = ${S.gridTop},
 	visibleRows = ${S.visibleRows},
 	portraitX = ${S.portrait.x}, portraitY = ${S.portrait.y},
@@ -289,7 +293,7 @@ fileIn.onchange=async()=>{
     if (mode==="json"||f.name.endsWith(".json")){ Object.assign(S,JSON.parse(t)); }
     else {
       const num=k=>{const m=t.match(new RegExp("\\b"+k+"\\s*=\\s*(-?[\\d.]+)"));return m?parseFloat(m[1]):undefined;};
-      for (const k of ["resW","resH","universes","columns","rowsPerUniverse","slotSize","slotSpacing","slotPortraitScale","slotBgScale","portraitScale","headerHeight","headerScale","universeGap","gridLeft","gridTop","visibleRows","portraitX","portraitY","portraitW","portraitH","nameX","nameY","nameW","nameH"]){ const v=num(k); if(v!==undefined) S[k]=v; }
+      for (const k of ["resW","resH","universes","columns","rowsPerUniverse","slotSize","slotSpacing","slotPortraitScale","slotBgScale","portraitScale","headerHeight","headerScale","universeGap","panelX","panelY","panelW","panelH","panelAlpha","gridLeft","gridTop","visibleRows","portraitX","portraitY","portraitW","portraitH","nameX","nameY","nameW","nameH"]){ const v=num(k); if(v!==undefined) S[k]=v; }
       if(S.portraitX!==undefined){ S.portrait={x:S.portraitX,y:S.portraitY,w:S.portraitW,h:S.portraitH}; }
       if(S.nameX!==undefined){ S.name={x:S.nameX,y:S.nameY,w:S.nameW,h:S.nameH}; }
       const names=[...t.matchAll(/name\s*=\s*(['"])(.*?)\1\s*,\s*slots/g)].map(m=>m[2]); if(names.length){ S.names=names; S.universes=names.length; }
