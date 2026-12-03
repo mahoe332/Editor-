@@ -82,13 +82,10 @@ local selectWindow = {
 	x2 = math.max(0, math.min(motif.info.localcoord[1], selectPanelX + selectPanelW)),
 	y2 = math.max(0, math.min(motif.info.localcoord[2], selectPanelY + selectPanelH))
 }
--- Allocate drawing rectangles once. Creating new engine rectangles every frame
--- can exhaust renderer resources on long character-select sessions.
-local selectPanelRect = rectNew()
+-- Overlay rectangles are initialized lazily inside f_selectScreen, after
+-- the engine renderer is ready, and then reused between frames.
+local selectPanelRect = nil
 local selectHeaderRects = {}
-for i = 1, selectUniverseCount do
-	selectHeaderRects[i] = rectNew()
-end
 local selectPanelColor = rosterLayout.panelColor or {10, 13, 20}
 local selectPanelAlpha = math.max(0, math.min(255, layoutValue('panelAlpha', 210)))
 local selectSlotSize = layoutValue('slotSize', motif.select_info.cell.size[2])
@@ -3060,6 +3057,16 @@ end
 function start.f_selectScreen(demo)
 	if (not main.selectMenu[1] and not main.selectMenu[2]) or selScreenEnd then
 		return true
+	end
+	-- Create renderer objects only once the selection screen is active.
+	-- Reusing them avoids per-frame allocations and keeps initialization safe.
+	if selectPanelRect == nil then
+		selectPanelRect = rectNew()
+	end
+	for i = 1, selectUniverseCount do
+		if selectHeaderRects[i] == nil then
+			selectHeaderRects[i] = rectNew()
+		end
 	end
 	bgReset(motif.selectbgdef.BGDef)
 	fadeInInit(motif.select_info.fadein.FadeData)
