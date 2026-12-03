@@ -602,7 +602,7 @@ p2.face2.loading.yangle = -70
 p2.face2.loading.focallength = 400
 
 ;Name
-p1.name.offset = 960,650
+p1.name.offset = 800,650
 p1.name.font = 3,0,1, 210,210,255         ;Set to -1 for no display
 p1.name.spacing = 15,25                   ;Space between each name for players on the same team
 p1.name.layerno = 2
