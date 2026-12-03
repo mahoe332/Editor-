@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Editor roster-layout.lua — Ikemen GO</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#171a20;color:#e5e9f0;font:14px system-ui,Segoe UI,sans-serif}
+header{padding:16px 22px;background:#20242d;border-bottom:1px solid #343a46;position:sticky;top:0;z-index:2}
+h1{font-size:19px;margin:0 0 5px}header p,.hint{color:#aab2c0;font-size:12px;margin:4px 0}
+main{max-width:1100px;margin:auto;padding:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+section{background:#20242d;border:1px solid #343a46;border-radius:9px;padding:14px}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:#aab7ca;margin:0 0 12px}
+.field{display:grid;grid-template-columns:1fr 110px;gap:10px;align-items:center;margin:9px 0}
+label{color:#d5dbe5}.field input,.field select,textarea{width:100%;background:#12151b;color:#f0f3f8;border:1px solid #414958;border-radius:5px;padding:7px}
+.field input[type=color]{height:34px;padding:2px}.field input[type=range]{padding:0}
+button{border:0;border-radius:5px;padding:9px 13px;background:#3478e5;color:white;cursor:pointer;font-weight:600;margin:3px}
+button.secondary{background:#3a414e}button:hover{filter:brightness(1.12)}
+.actions{display:flex;flex-wrap:wrap;gap:5px}
+textarea{min-height:270px;font:12px/1.5 Consolas,monospace;resize:vertical}
+.preview{grid-column:1/-1}.previewbox{background:#0b0e13;border:1px solid #3c4656;padding:12px;overflow:auto}
+#screen{position:relative;width:640px;height:360px;background:linear-gradient(135deg,#252b36,#101319);border:1px solid #687386;transform-origin:top left}
+#panel{position:absolute;background:rgba(10,13,20,.82);border:1px solid #6c83a5;overflow:hidden}
+#grid{position:absolute;left:8px;top:40px;display:grid;gap:3px}
+.slot{width:21px;height:21px;border:1px solid #596579;background:#333d4d;color:#c5ccd8;font-size:9px;display:grid;place-items:center}
+.group{position:absolute;color:#e2e8f2;font-size:11px;font-weight:bold;white-space:nowrap}
+#portrait{position:absolute;background:#222a36;border:1px solid #69788e;display:grid;place-items:center;color:#aeb9ca;font-size:12px}
+#name{position:absolute;background:#343e4e;color:white;display:grid;place-items:center;font-size:11px}
+@media(max-width:600px){main{padding:9px}}
+</style>
+</head>
+<body>
+<header>
+<h1>Editor de roster-layout.lua — Ikemen GO</h1>
+<p>Editor dedicado baseado no editor de layout existente. Importa o Lua atual, permite ajustar os parâmetros e exporta um ficheiro pronto a colocar em data/ikemen1/roster-layout.lua.</p>
+<div class="actions">
+<button id="import">Importar roster-layout.lua</button>
+<button id="export">Exportar roster-layout.lua</button>
+<button class="secondary" id="save">Guardar projeto JSON</button>
+<button class="secondary" id="load">Abrir projeto JSON</button>
+<button class="secondary" id="reset">Restaurar valores atuais do repositório</button>
+</div>
+<input type="file" id="file" accept=".lua,.json" hidden>
+</header>
+<main>
+<section>
+<h2>Estrutura dos universos</h2>
+<div class="field"><label>Quantidade de universos</label><input id="universes" type="number" min="1" max="30"></div>
+<div class="field"><label>Colunas</label><input id="columns" type="number" min="1" max="30"></div>
+<div class="field"><label>Linhas por universo</label><input id="rowsPerUniverse" type="number" min="1" max="30"></div>
+<div class="field"><label>Tamanho dos slots</label><input id="slotSize" type="number" min="8" max="150"></div>
+<div class="field"><label>Espaçamento dos slots</label><input id="slotSpacing" type="number" min="0" max="50"></div>
+<div class="field"><label>Linhas visíveis</label><input id="visibleRows" type="number" min="1" max="100"></div>
+<div class="field"><label>Escala do retrato no slot</label><input id="slotPortraitScale" type="number" min="0.05" max="3" step="0.01"></div>
+<div class="field"><label>Escala do fundo do slot</label><input id="slotBgScale" type="number" min="0.05" max="3" step="0.01"></div>
+</section>
+<section>
+<h2>Janela sobreposta</h2>
+<div class="field"><label>Posição X</label><input id="panelX" type="number"></div>
+<div class="field"><label>Posição Y</label><input id="panelY" type="number"></div>
+<div class="field"><label>Largura</label><input id="panelW" type="number" min="1"></div>
+<div class="field"><label>Altura</label><input id="panelH" type="number" min="1"></div>
+<div class="field"><label>Opacidade (0–255)</label><input id="panelAlpha" type="number" min="0" max="255"></div>
+<div class="field"><label>Cor do painel</label><input id="panelColor" type="color"></div>
+<div class="field"><label>Modo de fundo</label><select id="backgroundMode"><option value="original">Screenpack original</option><option value="dark">Fundo escuro</option></select></div>
+<div class="field"><label>Cor do fundo escuro</label><input id="backgroundClearColor" type="color"></div>
+<div class="field"><label>Escala do cursor</label><input id="cursorScale" type="number" min="0.1" max="20" step="0.1"></div>
+</section>
+<section>
+<h2>Posição e dimensões da grelha</h2>
+<div class="field"><label>Margem esquerda</label><input id="gridLeft" type="number"></div>
+<div class="field"><label>Topo da grelha</label><input id="gridTop" type="number"></div>
+<div class="field"><label>Altura do cabeçalho</label><input id="headerHeight" type="number" min="0"></div>
+<div class="field"><label>Escala do cabeçalho</label><input id="headerScale" type="number" min="0.1" step="0.05"></div>
+<div class="field"><label>Espaço entre universos</label><input id="universeGap" type="number" min="0"></div>
+<div class="field"><label>Escala do retrato grande</label><input id="portraitScale" type="number" min="0.05" max="4" step="0.05"></div>
+</section>
+<section>
+<h2>Retrato e nome do personagem</h2>
+<div class="field"><label>Retrato — X</label><input id="portraitX" type="number"></div>
+<div class="field"><label>Retrato — Y</label><input id="portraitY" type="number"></div>
+<div class="field"><label>Retrato — largura</label><input id="portraitW" type="number" min="1"></div>
+<div class="field"><label>Retrato — altura</label><input id="portraitH" type="number" min="1"></div>
+<div class="field"><label>Nome — X</label><input id="nameX" type="number"></div>
+<div class="field"><label>Nome — Y</label><input id="nameY" type="number"></div>
+<div class="field"><label>Nome — largura</label><input id="nameW" type="number" min="1"></div>
+<div class="field"><label>Nome — altura</label><input id="nameH" type="number" min="1"></div>
+</section>
+<section>
+<h2>Nomes dos grupos</h2>
+<p class="hint">Um nome por linha. A quantidade de nomes deve corresponder aos universos.</p>
+<textarea id="groups" rows="8"></textarea>
+</section>
+<section class="preview">
+<h2>Pré-visualização aproximada</h2>
+<p class="hint">A prévia é esquemática; o resultado real depende dos sprites, fontes e do system.def do screenpack.</p>
+<div class="previewbox"><div id="screen"><div id="panel"><div id="grid"></div></div><div id="portrait">RETRATO</div><div id="name">NOME DO PERSONAGEM</div></div></div>
+</section>
+<section class="preview">
+<h2>Prévia do ficheiro Lua</h2>
+<textarea id="output" spellcheck="false"></textarea>
+</section>
+</main>
+<script>
+"use strict";
+const defaults={
+universes:5,columns:7,rowsPerUniverse:5,slotSize:49,slotSpacing:5,slotPortraitScale:0.46,slotBgScale:0.45,cursorScale:3,portraitScale:0.85,
+headerHeight:36,headerScale:0.55,universeGap:18,gridLeft:3,gridTop:6,visibleRows:10,
+panelX:0,panelY:0,panelW:640,panelH:720,panelAlpha:210,panelColor:"#0a0d14",backgroundMode:"original",backgroundClearColor:"#0c0e12",
+portraitX:700,portraitY:110,portraitW:500,portraitH:460,nameX:700,nameY:590,nameW:500,nameH:60,
+groups:["UNIVERSO 1","UNIVERSO 2","UNIVERSO 3","UNIVERSO 4","UNIVERSO 5"]
+};
+let S=structuredClone(defaults);
+const numeric=Object.keys(defaults).filter(k=>typeof defaults[k]==="number");
+const colors=["panelColor","backgroundClearColor"];
+function el(k){return document.getElementById(k)}
+function hexToLua(h){const s=h.replace("#","");return [0,2,4].map(i=>parseInt(s.slice(i,i+2),16)||0).join(", ")}
+function luaToHex(body){const a=body.split(",").map(x=>Math.max(0,Math.min(255,Math.round(Number(x.trim())||0))));return "#"+a.slice(0,3).map(x=>x.toString(16).padStart(2,"0")).join("")}
+function readForm(){
+numeric.forEach(k=>{const v=Number(el(k).value);if(Number.isFinite(v))S[k]=v});
+colors.forEach(k=>S[k]=el(k).value);
+S.backgroundMode=el("backgroundMode").value;
+S.groups=el("groups").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+}
+function writeForm(){
+numeric.forEach(k=>el(k).value=S[k]);
+colors.forEach(k=>el(k).value=S[k]);
+el("backgroundMode").value=S.backgroundMode||"original";
+el("groups").value=(S.groups||[]).join("\n");
+preview();renderLua();
+}
+function luaString(v){return "'"+String(v).replace(/\\/g,"\\\\").replace(/'/g,"\\'")+"'"}
+function renderLua(){
+const rows=S.groups.map((name,i)=>"        {name = "+luaString(name)+", slots = "+(S.rowsPerUniverse*S.columns)+"},").join("\n");
+const lua="-- Gerado pelo Editor de roster-layout.lua (Ikemen GO)\n-- Preserva o screenpack: backgroundMode = 'original' usa o fundo do system.def.\nreturn {\n"+
+"    backgroundMode = "+luaString(S.backgroundMode)+",\n"+
+"    backgroundClearColor = {"+hexToLua(S.backgroundClearColor)+"},\n"+
+"    panelColor = {"+hexToLua(S.panelColor)+"},\n"+
+"    panelX = "+S.panelX+", panelY = "+S.panelY+", panelW = "+S.panelW+", panelH = "+S.panelH+",\n"+
+"    panelAlpha = "+S.panelAlpha+",\n"+
+"    universes = "+S.universes+", columns = "+S.columns+", rowsPerUniverse = "+S.rowsPerUniverse+",\n"+
+"    slotSize = "+S.slotSize+", slotSpacing = "+S.slotSpacing+",\n"+
+"    slotPortraitScale = "+S.slotPortraitScale+", slotBgScale = "+S.slotBgScale+",\n"+
+"    cursorScale = "+S.cursorScale+", portraitScale = "+S.portraitScale+",\n"+
+"    headerHeight = "+S.headerHeight+", headerScale = "+S.headerScale+", universeGap = "+S.universeGap+",\n"+
+"    gridLeft = "+S.gridLeft+", gridTop = "+S.gridTop+", visibleRows = "+S.visibleRows+",\n"+
+"    portraitX = "+S.portraitX+", portraitY = "+S.portraitY+", portraitW = "+S.portraitW+", portraitH = "+S.portraitH+",\n"+
+"    nameX = "+S.nameX+", nameY = "+S.nameY+", nameW = "+S.nameW+", nameH = "+S.nameH+",\n"+
+"    universeGroups = {\n"+rows+"\n    },\n}\n";
+el("output").value=lua;
+}
+function preview(){
+const screen=el("screen"),panel=el("panel"),grid=el("grid"),portrait=el("portrait"),name=el("name");
+const factor=0.5;
+panel.style.left=(S.panelX*factor)+"px";panel.style.top=(S.panelY*factor)+"px";
+panel.style.width=(S.panelW*factor)+"px";panel.style.height=(S.panelH*factor)+"px";
+panel.style.background=S.backgroundMode==="dark"?S.backgroundClearColor:S.panelColor;
+panel.style.opacity=String(Math.max(0,Math.min(255,S.panelAlpha))/255);
+grid.style.left=(S.gridLeft*factor)+"px";grid.style.top=((S.gridTop+S.headerHeight)*factor)+"px";
+grid.style.gridTemplateColumns="repeat("+S.columns+", "+(S.slotSize*factor)+"px)";
+grid.style.gap=(S.slotSpacing*factor)+"px";
+grid.innerHTML="";
+const count=Math.min(S.visibleRows*S.columns,200);
+for(let i=0;i<count;i++){const d=document.createElement("div");d.className="slot";d.textContent=String(i+1);grid.appendChild(d)}
+const groups=el("groups").value.split(/\r?\n/);
+groups.forEach((g,i)=>{const d=document.createElement("div");d.className="group";d.textContent=g;d.style.left=(S.gridLeft*factor)+"px";d.style.top=((S.gridTop+i*(S.rowsPerUniverse*S.slotSize+S.headerHeight+S.universeGap))*factor)+"px";panel.appendChild(d)});
+portrait.style.left=(S.portraitX*factor)+"px";portrait.style.top=(S.portraitY*factor)+"px";portrait.style.width=(S.portraitW*factor)+"px";portrait.style.height=(S.portraitH*factor)+"px";
+name.style.left=(S.nameX*factor)+"px";name.style.top=(S.nameY*factor)+"px";name.style.width=(S.nameW*factor)+"px";name.style.height=(S.nameH*factor)+"px";
+}
+function download(name,text){const a=document.createElement("a");const u=URL.createObjectURL(new Blob([text],{type:"text/plain"}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
+function parseLua(t){
+const getNum=k=>{const m=t.match(new RegExp("\\b"+k+"\\s*=\\s*(-?[\\d.]+)"));return m?Number(m[1]):undefined};
+numeric.forEach(k=>{const v=getNum(k);if(v!==undefined)S[k]=v});
+const getColor=k=>{const m=t.match(new RegExp("\\b"+k+"\\s*=\\s*\\{([^}]+)\\}"));return m?luaToHex(m[1]):undefined};
+colors.forEach(k=>{const v=getColor(k);if(v)S[k]=v});
+const mode=t.match(/\bbackgroundMode\s*=\s*['"]([^'"]+)['"]/);if(mode)S.backgroundMode=mode[1];
+const groupMatches=[...t.matchAll(/\{\s*name\s*=\s*['"]((?:\\.|[^'"])*)['"]\s*,\s*slots\s*=/g)];
+if(groupMatches.length)S.groups=groupMatches.map(m=>m[1].replace(/\\'/g,"'").replace(/\\\\/g,"\\"));
+}
+function handleFile(file){const reader=new FileReader();reader.onload=()=>{try{const t=String(reader.result);if(file.name.toLowerCase().endsWith(".json")){S=Object.assign(structuredClone(defaults),JSON.parse(t))}else parseLua(t);writeForm()}catch(e){alert("Não foi possível importar: "+e.message)}};reader.readAsText(file)}
+el("import").onclick=()=>{const f=el("file");f.accept=".lua";f.onchange=()=>{if(f.files[0])handleFile(f.files[0]);f.value=""};f.click()};
+el("export").onclick=()=>{readForm();renderLua();download("roster-layout.lua",el("output").value)};
+el("save").onclick=()=>{readForm();download("roster-layout-projeto.json",JSON.stringify(S,null,2))};
+el("load").onclick=()=>{const f=el("file");f.accept=".json";f.onchange=()=>{if(f.files[0])handleFile(f.files[0]);f.value=""};f.click()};
+el("reset").onclick=()=>{if(confirm("Restaurar os valores de referência?")){S=structuredClone(defaults);writeForm()}};
+document.querySelectorAll("input,select,textarea").forEach(x=>x.addEventListener("input",()=>{readForm();preview();renderLua()}));
+writeForm();
+</script>
+</body>
+</html>
