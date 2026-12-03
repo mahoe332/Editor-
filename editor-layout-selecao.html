@@ -60,7 +60,9 @@ const DEFAULT = {
   cBg:"#0d0f14", cSlot:"#1c2029", cSlotLine:"#2d3340", cNum:"#6b7384", cHead:"#aab2c3",
   cCursor:"#ffd24a", cPortrait:"#171a21", cName:"#222733", cNameText:"#e8ecf5"
 };
-let S = JSON.parse(localStorage.getItem("ikemenLayout")||"null") || JSON.parse(JSON.stringify(DEFAULT));
+// v2 evita que valores antigos guardados no browser ocultem os novos padrões.
+const STORAGE_KEY = "ikemenLayout_v2";
+let S = JSON.parse(localStorage.getItem(STORAGE_KEY)||"null") || JSON.parse(JSON.stringify(DEFAULT));
 for (const k in DEFAULT) if (S[k]===undefined) S[k]=JSON.parse(JSON.stringify(DEFAULT[k]));
 
 const FIELDS = [
@@ -95,7 +97,7 @@ function build(){
   for (const [k,l] of [["cBg","Fundo"],["cSlot","Slot"],["cSlotLine","Borda do slot"],["cNum","Número"],["cHead","Cabeçalho"],["cCursor","Cursor"],["cPortrait","Retrato"],["cName","Caixa do nome"],["cNameText","Texto do nome"]])
     h+=`<div><div class="hint">${l}</div><input type="color" id="c_${k}"></div>`;
   h+=`</div><div class="hint">As cores servem só para você visualizar aqui. No jogo, as cores vêm do screenpack (system.def e sprites).</div>`;
-  h+=`<h2>Como usar</h2><div class="hint">• Arraste a grelha, o retrato ou a caixa do nome direto na prévia (o canto inferior direito redimensiona).<br>• A roda do mouse rola as linhas, como no jogo.<br>• Passe o mouse sobre os slots para ver o cursor.<br>• Exporte e cole o <b>roster-layout.lua</b> em <code>data/ikemen1/</code>.</div>`;
+  h+=`<h2>Como usar</h2><div class="hint">• Arraste a grelha, o retrato ou a caixa do nome direto na prévia (o canto inferior direito redimensiona).<br>• A roda do mouse rola as linhas, como no jogo.<br>• Passe o mouse sobre os slots para ver o cursor.<br>• O editor altera apenas a prévia. Para aplicar no jogo, exporte o <b>roster-layout.lua</b>, substitua o ficheiro em <code>data/ikemen1/</code> e reinicie o Ikemen GO.</div>`;
   side.innerHTML=h;
   for (const f of FIELDS){ if(f[1]===null) continue; const k=f[0];
     const r=document.getElementById("r_"+k), n=document.getElementById("n_"+k); inputs[k]=[r,n];
@@ -118,7 +120,7 @@ function sync(){
   for (const [g,a,b] of [["portrait","pr_","pn_"],["name","nr_","nn_"]]) for (const k of ["x","y","w","h"]){ document.getElementById(a+k).value=S[g][k]; document.getElementById(b+k).value=S[g][k]; }
   const ta=document.getElementById("names"); if(document.activeElement!==ta) ta.value=S.names.join("\n");
   for (const k of ["cBg","cSlot","cSlotLine","cNum","cHead","cCursor","cPortrait","cName","cNameText"]) document.getElementById("c_"+k).value=S[k];
-  localStorage.setItem("ikemenLayout",JSON.stringify(S));
+  localStorage.setItem(STORAGE_KEY,JSON.stringify(S));
 }
 
 /* ---------- geometria (igual ao start.lua) ---------- */
