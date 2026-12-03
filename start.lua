@@ -53,8 +53,12 @@ local function layoutValue(key, fallback)
 	return fallback
 end
 local selectScrollRow = 0
-local selectGridOriginX = layoutValue('gridLeft', 20)
-local selectGridTop = layoutValue('gridTop', 50)
+local selectPanelX = layoutValue('panelX', 0)
+local selectPanelY = layoutValue('panelY', 0)
+local selectPanelW = math.max(1, layoutValue('panelW', math.floor(motif.info.localcoord[1] * 0.5)))
+local selectPanelH = math.max(1, layoutValue('panelH', motif.info.localcoord[2]))
+local selectGridOriginX = selectPanelX + layoutValue('gridLeft', 20)
+local selectGridTop = selectPanelY + layoutValue('gridTop', 50)
 local selectHeaderHeight = layoutValue('headerHeight', 18)
 local selectUniverseGap = layoutValue('universeGap', 5)
 local selectHeaderScale = layoutValue('headerScale', 0.55)
@@ -73,11 +77,13 @@ if type(main.t_selGrid) == 'table' and #main.t_selGrid > 0 then
 end
 local selectGridOriginY = selectGridTop + selectHeaderHeight
 local selectWindow = {
-	x1 = 0,
-	y1 = 0,
-	x2 = math.floor(motif.info.localcoord[1] * 0.5),
-	y2 = motif.info.localcoord[2]
+	x1 = selectPanelX,
+	y1 = selectPanelY,
+	x2 = math.min(motif.info.localcoord[1], selectPanelX + selectPanelW),
+	y2 = math.min(motif.info.localcoord[2], selectPanelY + selectPanelH)
 }
+local selectPanelColor = rosterLayout.panelColor or {10, 13, 20}
+local selectPanelAlpha = math.max(0, math.min(255, layoutValue('panelAlpha', 210)))
 local selectSlotSize = layoutValue('slotSize', motif.select_info.cell.size[2])
 local selectSlotSpacing = layoutValue('slotSpacing', motif.select_info.cell.spacing[2] or 0)
 local selectSlotPortraitScale = layoutValue('slotPortraitScale', motif.select_info.portrait.scale[1])
@@ -93,7 +99,7 @@ motif.select_info.cell.random.scale = {selectSlotBgScale, selectSlotBgScale}
 local selectCellPitchY = selectSlotSize + selectSlotSpacing
 local selectGroupGap = selectHeaderHeight + selectUniverseGap
 local selectViewportRows = math.max(1, math.min(
-	layoutValue('visibleRows', 15), motif.select_info.rows
+	layoutValue('visibleRows', 10), motif.select_info.rows
 ))
 -- Apply the portrait rectangle exported by the visual editor.
 -- The face anchor is centered in the editable rectangle and the window clips
@@ -3128,8 +3134,12 @@ function start.f_selectScreen(demo)
 		counter = counter + 1
 		-- Mouse wheel scrolls the roster, except while the palette menu is active.
 		if not demo and start.p[1].teamEnd and not start.p[1].selEnd and not start.p[1].inPalMenu then
+			local mx, my, mouseInside = main.f_mouseLocalPosition()
+			local overRosterPanel = type(mx) == 'number' and type(my) == 'number' and mouseInside
+				and mx >= selectWindow.x1 and mx <= selectWindow.x2
+				and my >= selectWindow.y1 and my <= selectWindow.y2
 			local _, wheelY = getMouseWheel()
-			if wheelY ~= 0 then
+			if overRosterPanel and wheelY ~= 0 then
 				start.f_setSelectScroll(selectScrollRow + (wheelY < 0 and 1 or -1))
 			end
 		end
@@ -3141,6 +3151,14 @@ function start.f_selectScreen(demo)
 		else
 			bgDraw(motif.selectbgdef.BGDef, 0)
 		end
+		-- Draw the roster as a separate overlay panel. Its viewport is fixed;
+		-- the complete character list is translated underneath it by mouse wheel.
+		local panelRect = rectNew()
+		rectSetWindow(panelRect, selectWindow.x1, selectWindow.y1, selectWindow.x2, selectWindow.y2)
+		rectSetColor(panelRect, selectPanelColor[1] or 10, selectPanelColor[2] or 13, selectPanelColor[3] or 20)
+		rectSetAlpha(panelRect, selectPanelAlpha, 0)
+		rectUpdate(panelRect)
+		rectDraw(panelRect, 1)
 		-- Draw a small screen title and one compact heading for each universe.
 		-- Use the already-rendered player name text object for headings.
 		-- Some screenpacks configure the general title sprite in a way that
@@ -3151,30 +3169,29 @@ function start.f_selectScreen(demo)
 			local headingRow = (universe - 1) * selectRowsPerUniverse
 			local firstCellOfGroup = start.t_grid[headingRow + 1] and start.t_grid[headingRow + 1][1]
 			local headingY = selectGridOriginY + (firstCellOfGroup and firstCellOfGroup.y or (headingRow * selectCellPitchY
-				+ math.floor(headingRow / selectRowsPerUniverse) * selectGroupGap)) - selectHeaderHeight
-			-- Draw a real header placeholder behind each universe label.
-			local headerRect = rectNew()
-			-- Rect is engine userdata: configure its bounds through the API,
-			-- never by assigning x1/y1/x2/y2 fields directly.
-			rectSetWindow(
-				headerRect,
-				selectGridOriginX,
-				headingY + 3,
-				selectGridOriginX + motif.select_info.columns * selectCellPitchY - selectSlotSpacing,
-				headingY + selectHeaderHeight - 3
-			)
-			rectSetColor(headerRect, 32, 43, 62)
-			rectSetAlpha(headerRect, 185, 0)
-			rectUpdate(headerRect)
-			rectDraw(headerRect, 1)
-			textImgReset(titleData)
-			local groupName = rosterLayout.universeGroups and rosterLayout.universeGroups[universe] and rosterLayout.universeGroups[universe].name or ('UNIVERSO ' .. universe)
-			textImgSetText(titleData, groupName)
-			textImgSetColor(titleData, 255, 255, 255)
-			textImgSetPos(titleData, selectGridOriginX + 8, headingY + selectHeaderHeight / 2)
-			textImgSetAlign(titleData, -1)
-			textImgSetScale(titleData, 0.30 * selectHeaderScale / 0.55, 0.30 * selectHeaderScale / 0.55)
-			textImgDraw(titleData)
+				+ math.floor(headingRow / selectRowsPerUniverse) * selectGroupGap)) - selectHeaderHeight - f_selectScrollOffset()
+			-- Headers scroll with their universe and are only drawn inside the viewport.
+			if headingY + selectHeaderHeight >= selectWindow.y1 and headingY <= selectWindow.y2 then
+				local headerRect = rectNew()
+				local headerTop = math.max(selectWindow.y1, headingY + 3)
+				local headerBottom = math.min(selectWindow.y2, headingY + selectHeaderHeight - 3)
+				rectSetWindow(headerRect, selectGridOriginX, headerTop,
+					math.min(selectWindow.x2, selectGridOriginX + motif.select_info.columns * selectCellPitchY - selectSlotSpacing), headerBottom)
+				rectSetColor(headerRect, 32, 43, 62)
+				rectSetAlpha(headerRect, 185, 0)
+				rectUpdate(headerRect)
+				rectDraw(headerRect, 1)
+				if headingY >= selectWindow.y1 and headingY + selectHeaderHeight <= selectWindow.y2 then
+					textImgReset(titleData)
+					local groupName = rosterLayout.universeGroups and rosterLayout.universeGroups[universe] and rosterLayout.universeGroups[universe].name or ('UNIVERSO ' .. universe)
+					textImgSetText(titleData, groupName)
+					textImgSetColor(titleData, 255, 255, 255)
+					textImgSetPos(titleData, selectGridOriginX + 8, headingY + selectHeaderHeight / 2)
+					textImgSetAlign(titleData, -1)
+					textImgSetScale(titleData, 0.30 * selectHeaderScale / 0.55, 0.30 * selectHeaderScale / 0.55)
+					textImgDraw(titleData)
+				end
+			end
 		end
 		-- Restore the game-mode title text for subsequent screen transitions.
 		textImgReset(titleData)
