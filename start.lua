@@ -3149,12 +3149,18 @@ function start.f_selectScreen(demo)
 				+ math.floor(headingRow / selectRowsPerUniverse) * selectGroupGap - selectHeaderHeight
 			-- Draw a real header placeholder behind each universe label.
 			local headerRect = rectNew()
-			headerRect.x1 = selectGridOriginX
-			headerRect.y1 = headingY + 3
-			headerRect.x2 = selectGridOriginX + motif.select_info.columns * selectCellPitchY - selectSlotSpacing
-			headerRect.y2 = headingY + selectHeaderHeight - 3
+			-- Rect is engine userdata: configure its bounds through the API,
+			-- never by assigning x1/y1/x2/y2 fields directly.
+			rectSetWindow(
+				headerRect,
+				selectGridOriginX,
+				headingY + 3,
+				selectGridOriginX + motif.select_info.columns * selectCellPitchY - selectSlotSpacing,
+				headingY + selectHeaderHeight - 3
+			)
 			rectSetColor(headerRect, 32, 43, 62)
 			rectSetAlpha(headerRect, 185, 0)
+			rectUpdate(headerRect)
 			rectDraw(headerRect, 1)
 			textImgReset(titleData)
 			local groupName = rosterLayout.universeGroups and rosterLayout.universeGroups[universe] and rosterLayout.universeGroups[universe].name or ('UNIVERSO ' .. universe)
