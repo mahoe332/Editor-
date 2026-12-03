@@ -5,6 +5,7 @@ return {
 	universes = 5, columns = 7, rowsPerUniverse = 5,
 	slotSize = 49, slotSpacing = 5,
 	slotPortraitScale = 0.46, slotBgScale = 0.45,
+	cursorScale = 3.0,
 	portraitScale = 0.45,
 	headerHeight = 36, headerScale = 0.55,
 	universeGap = 18,
