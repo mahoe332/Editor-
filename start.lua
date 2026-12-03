@@ -3396,11 +3396,11 @@ function start.f_selectScreen(demo)
 						-- after initialization alone does not move its TextSpriteData.
 						if side == 1 then
 							local nx, ny = layoutValue('nameX', nil), layoutValue('nameY', nil)
-						local nw, nh = layoutValue('nameW', nil), layoutValue('nameH', nil)
-						if nx and ny then
-							textImgSetPos(nameText, nx + (nw or 0) / 2, ny + (nh or 0) * 0.75)
+							local nw, nh = layoutValue('nameW', nil), layoutValue('nameH', nil)
+							if nx and ny then
+								textImgSetPos(nameText, nx + (nw or 0) / 2, ny + (nh or 0) * 0.75)
+							end
 						end
-					end
 						textImgAddPos(
 							motif.select_info['p' .. side].name.TextSpriteData,
 							(i - 1) * motif.select_info['p' .. side].name.spacing[1],
