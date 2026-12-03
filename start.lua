@@ -41,6 +41,8 @@ local selectGridTop = layoutValue('gridTop', 50)
 local selectHeaderHeight = layoutValue('headerHeight', 18)
 local selectUniverseGap = layoutValue('universeGap', 5)
 local selectHeaderScale = layoutValue('headerScale', 0.55)
+local selectRowsPerUniverse = math.max(1, math.floor(layoutValue('rowsPerUniverse', 5)))
+local selectUniverseCount = math.max(1, math.floor(layoutValue('universes', math.ceil(motif.select_info.rows / selectRowsPerUniverse))))
 local selectGridOriginY = selectGridTop + selectHeaderHeight
 local selectWindow = {
 	x1 = 0,
@@ -48,8 +50,11 @@ local selectWindow = {
 	x2 = math.floor(motif.info.localcoord[1] * 0.5),
 	y2 = motif.info.localcoord[2]
 }
-local selectCellPitchY = layoutValue('slotSize', motif.select_info.cell.size[2])
-	+ layoutValue('slotSpacing', motif.select_info.cell.spacing[2] or 0)
+local selectSlotSize = layoutValue('slotSize', motif.select_info.cell.size[2])
+local selectSlotSpacing = layoutValue('slotSpacing', motif.select_info.cell.spacing[2] or 0)
+motif.select_info.cell.size = {selectSlotSize, selectSlotSize}
+motif.select_info.cell.spacing = {selectSlotSpacing, selectSlotSpacing}
+local selectCellPitchY = selectSlotSize + selectSlotSpacing
 local selectGroupGap = selectHeaderHeight + selectUniverseGap
 local selectViewportRows = math.max(1, math.min(
 	layoutValue('visibleRows', 15), motif.select_info.rows
@@ -1704,7 +1709,7 @@ for i = 1, motif.select_info.rows * motif.select_info.columns do
 		-- Five universes, each with five rows. Reserve 18 px for its heading
 		-- plus a 5 px visual break before the next universe.
 		y = (row - 1) * (motif.select_info.cell.size[2] + cell_spacing[2])
-			+ cell_offset[2] + math.floor((row - 1) / 5) * 23
+			+ cell_offset[2] + math.floor((row - 1) / selectRowsPerUniverse) * selectGroupGap
 	}
 	if start.f_selGrid(i).char ~= nil then
 		start.t_grid[row][col].char = start.f_selGrid(i).char
@@ -3077,11 +3082,11 @@ function start.f_selectScreen(demo)
 		textImgSetAlign(titleData, -1)
 		textImgSetScale(titleData, 0.30, 0.30)
 		textImgDraw(titleData)
-		local universeCount = math.ceil(motif.select_info.rows / 5)
+		local universeCount = math.min(selectUniverseCount, math.ceil(motif.select_info.rows / selectRowsPerUniverse))
 		for universe = 1, universeCount do
-			local headingRow = (universe - 1) * 5
+			local headingRow = (universe - 1) * selectRowsPerUniverse
 			local headingY = selectGridOriginY + headingRow * selectCellPitchY
-				+ math.floor(headingRow / 5) * 23 - 18
+				+ math.floor(headingRow / selectRowsPerUniverse) * selectGroupGap - selectHeaderHeight
 			textImgReset(titleData)
 			local groupName = rosterLayout.universeGroups and rosterLayout.universeGroups[universe] and rosterLayout.universeGroups[universe].name or ('UNIVERSO ' .. universe)
 			textImgSetText(titleData, groupName)
