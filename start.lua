@@ -95,22 +95,14 @@ local selectGroupGap = selectHeaderHeight + selectUniverseGap
 local selectViewportRows = math.max(1, math.min(
 	layoutValue('visibleRows', 15), motif.select_info.rows
 ))
--- Apply the right-side preview geometry from the editor's Lua export.
+-- Preserve the original screenpack portrait anchor and clipping window.
+-- The custom panel only changes the roster area; the original large face
+-- preview remains at the coordinates defined by system.def.
 if motif.select_info.p1 and motif.select_info.p1.face then
 	local face = motif.select_info.p1.face
-	local px, py = layoutValue('portraitX', nil), layoutValue('portraitY', nil)
-	local pw, ph = layoutValue('portraitW', nil), layoutValue('portraitH', nil)
-	if px and py and pw and ph then
-		face.window = {px, py, px + pw, py + ph}
-		-- The portrait anchor is the center of the preview frame. Keep the
-		-- animation offset at zero so the character is not shifted twice.
-		motif.select_info.p1.pos = {px + pw / 2, py + ph / 2}
-		face.offset = {0, 0}
-	end
-	local faceScale = layoutValue('portraitScale', nil)
-	if faceScale then
-		face.scale = {faceScale, faceScale}
-	end
+	face.offset = {960, 350}
+	face.window = {650, 46, 1278, 629}
+	face.scale = {0.75, 0.75}
 end
 if motif.select_info.p1 then
 	local nx, ny = layoutValue('nameX', nil), layoutValue('nameY', nil)
@@ -143,10 +135,13 @@ local function f_normalizeSelectCell(player)
 end
 
 local function f_selectScrollOffset()
-	local first = start.t_grid[1] and start.t_grid[1][1]
-	local anchor = start.t_grid[selectScrollRow + 1] and start.t_grid[selectScrollRow + 1][1]
+	local first = start.t_grid and start.t_grid[1] and start.t_grid[1][1]
+	local anchor = start.t_grid and start.t_grid[selectScrollRow + 1] and start.t_grid[selectScrollRow + 1][1]
 	if first == nil or anchor == nil then return 0 end
-	return anchor.y - first.y
+	local firstY = tonumber(first.y)
+	local anchorY = tonumber(anchor.y)
+	if firstY == nil or anchorY == nil then return 0 end
+	return anchorY - firstY
 end
 
 function start.f_setSelectScroll(row)
@@ -3131,9 +3126,14 @@ function start.f_selectScreen(demo)
 				start.f_setSelectScroll(selectScrollRow + (wheelY < 0 and 1 or -1))
 			end
 		end
-		-- Use a clean dark canvas instead of the original full-screen scenic background.
-		-- The roster and selected-character preview now form one compact selection UI.
-		clearColor(12, 14, 18)
+		-- Background can be restored to the original screenpack artwork or switched
+		-- to a plain dark canvas through roster-layout.lua.
+		if rosterLayout.backgroundMode == 'dark' then
+			local c = rosterLayout.backgroundClearColor or {12, 14, 18}
+			clearColor(c[1] or 12, c[2] or 14, c[3] or 18)
+		else
+			bgDraw(motif.selectbgdef.BGDef, 0)
+		end
 		-- Draw a small screen title and one compact heading for each universe.
 		local titleData = motif.select_info.title.TextSpriteData
 		textImgReset(titleData)
@@ -3145,8 +3145,9 @@ function start.f_selectScreen(demo)
 		local universeCount = math.min(selectUniverseCount, math.ceil(motif.select_info.rows / selectRowsPerUniverse))
 		for universe = 1, universeCount do
 			local headingRow = (universe - 1) * selectRowsPerUniverse
-			local headingY = selectGridOriginY + headingRow * selectCellPitchY
-				+ math.floor(headingRow / selectRowsPerUniverse) * selectGroupGap - selectHeaderHeight
+			local firstCellOfGroup = start.t_grid[headingRow + 1] and start.t_grid[headingRow + 1][1]
+			local headingY = selectGridOriginY + (firstCellOfGroup and firstCellOfGroup.y or (headingRow * selectCellPitchY
+				+ math.floor(headingRow / selectRowsPerUniverse) * selectGroupGap)) - selectHeaderHeight
 			-- Draw a real header placeholder behind each universe label.
 			local headerRect = rectNew()
 			-- Rect is engine userdata: configure its bounds through the API,
@@ -3165,6 +3166,7 @@ function start.f_selectScreen(demo)
 			textImgReset(titleData)
 			local groupName = rosterLayout.universeGroups and rosterLayout.universeGroups[universe] and rosterLayout.universeGroups[universe].name or ('UNIVERSO ' .. universe)
 			textImgSetText(titleData, groupName)
+			textImgSetColor(titleData, 255, 255, 255)
 			textImgSetPos(titleData, selectGridOriginX + 8, headingY + selectHeaderHeight / 2)
 			textImgSetAlign(titleData, -1)
 			textImgSetScale(titleData, 0.30 * selectHeaderScale / 0.55, 0.30 * selectHeaderScale / 0.55)
@@ -3405,6 +3407,8 @@ function start.f_selectScreen(demo)
 							local nw, nh = layoutValue('nameW', nil), layoutValue('nameH', nil)
 							if nx and ny then
 								textImgSetPos(nameText, nx + (nw or 0) / 2, ny + (nh or 0) * 0.75)
+							textImgSetAlign(nameText, 0)
+							textImgSetColor(nameText, 255, 255, 255)
 							end
 						end
 						textImgAddPos(
@@ -4146,7 +4150,7 @@ function start.f_selectMenu(side, cmd, player, member, selectState, demo)
 				local mx, my, mouseInside = main.f_mouseLocalPosition()
 				local scrollOffset = f_selectScrollOffset()
 				mouseInside = mouseInside and mx >= selectWindow.x1 and mx <= selectWindow.x2 and my >= selectWindow.y1 and my <= selectWindow.y2
-				my = my + scrollOffset
+				my = my + (tonumber(scrollOffset) or 0)
 				for row = selectScrollRow + 1, math.min(motif.select_info.rows, selectScrollRow + selectViewportRows) do
 					for col = 1, motif.select_info.columns do
 						local cell = start.t_grid[row] and start.t_grid[row][col]
