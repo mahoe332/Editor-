@@ -27,6 +27,9 @@ local cursorDone = {}
 -- usable when no editor-generated file is present.
 local rosterLayout = {}
 local layoutOk, layoutData = pcall(require, 'data.ikemen1.roster-layout')
+if not layoutOk then
+	layoutOk, layoutData = pcall(require, 'roster-layout')
+end
 if layoutOk and type(layoutData) == 'table' then
 	rosterLayout = layoutData
 end
