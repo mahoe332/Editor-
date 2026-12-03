@@ -812,7 +812,7 @@ function start.f_animGet(ref, side, member, params, velParams, loop, srcAnim)
 				local charInfo = start.f_getCharData(ref)
 				-- Keep the large player-face preview proportional to the compact roster panel.
 				-- The character sprite itself is drawn separately and keeps its normal scale.
-				local portraitFit = 0.25
+				local portraitFit = 0.12
 				local xscale = portraitFit * charInfo.portraitscale * motif.info.localcoord[1] / charInfo.localcoord
 				local yscale = xscale
 				if v[2] == -1 then
@@ -2591,15 +2591,17 @@ function start.f_updateDrawList()
 			if t.skip ~= 1 then
 				local charData = start.f_selGrid(cellIndex)
 				local function getTransforms(base)
+					-- The roster is a flat, compact grid. Ignore per-cell 3D/shear overrides
+					-- that were designed for the original full-screen character select.
 					return {
 						facing = getCellFacing(base.facing, c, r),
-						scale = getCellTransform(c, r, "scale", base.scale),
-						xshear = getCellTransform(c, r, "xshear", base.xshear),
-						angle = getCellTransform(c, r, "angle", base.angle),
-						xangle = getCellTransform(c, r, "xangle", base.xangle),
-						yangle = getCellTransform(c, r, "yangle", base.yangle),
-						projection = getCellTransform(c, r, "projection", base.projection),
-						focallength = getCellTransform(c, r, "focallength", base.focallength)
+						scale = base.scale,
+						xshear = 0,
+						angle = 0,
+						xangle = 0,
+						yangle = 0,
+						projection = "orthographic",
+						focallength = base.focallength
 					}
 				end
 
