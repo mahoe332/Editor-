@@ -11,6 +11,8 @@ return {
 	portraitScale = 0.85,
 	headerHeight = 36, headerScale = 0.55,
 	universeGap = 18,
+	panelX = 0, panelY = 0, panelW = 640, panelH = 720,
+	panelColor = {10, 13, 20}, panelAlpha = 210,
 	gridLeft = 3, gridTop = 6,
 	visibleRows = 10,
 	portraitX = 700, portraitY = 110,
