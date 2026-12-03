@@ -52,7 +52,7 @@ dialog::backdrop{background:#0008}
 const DEFAULT = {
   resW:1280, resH:720,
   universes:5, columns:7, rowsPerUniverse:5,
-  slotSize:34, slotSpacing:2, headerHeight:18, headerScale:0.55, universeGap:5,
+  slotSize:34, slotSpacing:2, slotPortraitScale:0.28, slotBgScale:0.70, headerHeight:18, headerScale:0.55, universeGap:5, portraitScale:0.75,
   gridLeft:20, gridTop:50, visibleRows:15,
   portrait:{x:700,y:46,w:500,h:560},
   name:{x:700,y:625,w:200,h:42},
@@ -71,7 +71,7 @@ const FIELDS = [
  ["Estrutura",null],
  ["universes","Nº de universos",1,12,1],["columns","Colunas por universo",1,15,1],["rowsPerUniverse","Linhas por universo",1,15,1],
  ["Slots e cabeçalho",null],
- ["slotSize","Tamanho do slot (px)",8,120,1],["slotSpacing","Espaço entre slots (px)",0,20,1],
+ ["slotSize","Tamanho do slot (px)",8,120,1],["slotSpacing","Espaço entre slots (px)",0,20,1],["slotPortraitScale","Tamanho da imagem no slot",0.05,2,0.01],["slotBgScale","Tamanho do fundo do slot",0.1,2,0.05],
  ["headerHeight","Altura do cabeçalho (px)",0,60,1],["headerScale","Escala do texto do cabeçalho",0.2,2,0.05],
  ["universeGap","Espaço entre universos (px)",0,60,1],
  ["Posição da grelha",null],
@@ -87,7 +87,7 @@ function build(){
     h+=`<div class="row"><label for="n_${k}">${l}</label><input type="range" id="r_${k}" min="${mn}" max="${mx}" step="${st}"><input type="number" id="n_${k}" min="${mn}" max="${mx}" step="${st}"></div>`;
   }
   h+=`<div class="row"><span></span><span></span><span></span></div><button class="sec" id="bAuto">Ajustar linhas visíveis automaticamente</button>`;
-  h+=`<h2>Retrato grande (direita)</h2>`;
+  h+=`<h2>Retrato grande (direita)</h2><div class="row"><label for="n_portraitScale">Escala do personagem</label><input type="range" id="r_portraitScale" min="0.05" max="3" step="0.05"><input type="number" id="n_portraitScale" min="0.05" max="3" step="0.05"></div>`;
   for (const [k,l] of [["x","X"],["y","Y"],["w","Largura"],["h","Altura"]]) h+=`<div class="row"><label>${l}</label><input type="range" id="pr_${k}" min="0" max="3840"><input type="number" id="pn_${k}"></div>`;
   h+=`<h2>Caixa do nome</h2>`;
   for (const [k,l] of [["x","X"],["y","Y"],["w","Largura"],["h","Altura"]]) h+=`<div class="row"><label>${l}</label><input type="range" id="nr_${k}" min="0" max="3840"><input type="number" id="nn_${k}"></div>`;
@@ -104,6 +104,7 @@ function build(){
     const set=v=>{ v=parseFloat(v); if(isNaN(v))return; S[k]=v; sync(); draw(); };
     r.oninput=()=>set(r.value); n.oninput=()=>set(n.value);
   }
+  { const r=document.getElementById("r_portraitScale"), n=document.getElementById("n_portraitScale"); const set=v=>{v=parseFloat(v);if(isNaN(v))return;S.portraitScale=v;sync();draw();}; r.oninput=()=>set(r.value); n.oninput=()=>set(n.value); }
   for (const grp of [["portrait","pr_","pn_"],["name","nr_","nn_"]]) for (const k of ["x","y","w","h"]){
     const r=document.getElementById(grp[1]+k), n=document.getElementById(grp[2]+k);
     const set=v=>{ v=parseFloat(v); if(isNaN(v))return; S[grp[0]][k]=Math.round(v); sync(); draw(); };
@@ -117,6 +118,7 @@ function build(){
 }
 function sync(){
   for (const f of FIELDS){ if(f[1]===null) continue; const k=f[0]; inputs[k][0].value=S[k]; inputs[k][1].value=S[k]; }
+  document.getElementById("r_portraitScale").value=S.portraitScale; document.getElementById("n_portraitScale").value=S.portraitScale;
   for (const [g,a,b] of [["portrait","pr_","pn_"],["name","nr_","nn_"]]) for (const k of ["x","y","w","h"]){ document.getElementById(a+k).value=S[g][k]; document.getElementById(b+k).value=S[g][k]; }
   const ta=document.getElementById("names"); if(document.activeElement!==ta) ta.value=S.names.join("\n");
   for (const k of ["cBg","cSlot","cSlotLine","cNum","cHead","cCursor","cPortrait","cName","cNameText"]) document.getElementById("c_"+k).value=S[k];
@@ -235,6 +237,8 @@ function exportLua(){
 return {
 	universes = ${S.universes}, columns = ${cols}, rowsPerUniverse = ${S.rowsPerUniverse},
 	slotSize = ${S.slotSize}, slotSpacing = ${S.slotSpacing},
+	slotPortraitScale = ${S.slotPortraitScale}, slotBgScale = ${S.slotBgScale},
+	portraitScale = ${S.portraitScale},
 	headerHeight = ${S.headerHeight}, headerScale = ${S.headerScale},
 	universeGap = ${S.universeGap},
 	gridLeft = ${S.gridLeft}, gridTop = ${S.gridTop},
@@ -281,7 +285,7 @@ fileIn.onchange=async()=>{
     if (mode==="json"||f.name.endsWith(".json")){ Object.assign(S,JSON.parse(t)); }
     else {
       const num=k=>{const m=t.match(new RegExp("\\b"+k+"\\s*=\\s*(-?[\\d.]+)"));return m?parseFloat(m[1]):undefined;};
-      for (const k of ["resW","resH","universes","columns","rowsPerUniverse","slotSize","slotSpacing","headerHeight","headerScale","universeGap","gridLeft","gridTop","visibleRows","portraitX","portraitY","portraitW","portraitH","nameX","nameY","nameW","nameH"]){ const v=num(k); if(v!==undefined) S[k]=v; }
+      for (const k of ["resW","resH","universes","columns","rowsPerUniverse","slotSize","slotSpacing","slotPortraitScale","slotBgScale","portraitScale","headerHeight","headerScale","universeGap","gridLeft","gridTop","visibleRows","portraitX","portraitY","portraitW","portraitH","nameX","nameY","nameW","nameH"]){ const v=num(k); if(v!==undefined) S[k]=v; }
       if(S.portraitX!==undefined){ S.portrait={x:S.portraitX,y:S.portraitY,w:S.portraitW,h:S.portraitH}; }
       if(S.nameX!==undefined){ S.name={x:S.nameX,y:S.nameY,w:S.nameW,h:S.nameH}; }
       const names=[...t.matchAll(/name\s*=\s*(['"])(.*?)\1\s*,\s*slots/g)].map(m=>m[2]); if(names.length){ S.names=names; S.universes=names.length; }
