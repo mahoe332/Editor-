@@ -7,7 +7,7 @@ return {
 	headerHeight = 18, headerScale = 0.55, universeGap = 5,
 	gridLeft = 20, gridTop = 50, visibleRows = 15,
 	portraitX = 700, portraitY = 46, portraitW = 500, portraitH = 560,
-	nameX = 700, nameY = 625, nameW = 500, nameH = 42,
+	nameX = 700, nameY = 625, nameW = 200, nameH = 42,
 	universeGroups = {
 		{name = 'UNIVERSO 1', slots = 35},
 		{name = 'UNIVERSO 2', slots = 35},
