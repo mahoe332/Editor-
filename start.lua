@@ -102,7 +102,10 @@ if motif.select_info.p1 and motif.select_info.p1.face then
 	local pw, ph = layoutValue('portraitW', nil), layoutValue('portraitH', nil)
 	if px and py and pw and ph then
 		face.window = {px, py, px + pw, py + ph}
-		face.offset = {px + pw / 2, py + ph / 2}
+		-- The portrait anchor is the center of the preview frame. Keep the
+		-- animation offset at zero so the character is not shifted twice.
+		motif.select_info.p1.pos = {px + pw / 2, py + ph / 2}
+		face.offset = {0, 0}
 	end
 	local faceScale = layoutValue('portraitScale', nil)
 	if faceScale then
@@ -3144,10 +3147,19 @@ function start.f_selectScreen(demo)
 			local headingRow = (universe - 1) * selectRowsPerUniverse
 			local headingY = selectGridOriginY + headingRow * selectCellPitchY
 				+ math.floor(headingRow / selectRowsPerUniverse) * selectGroupGap - selectHeaderHeight
+			-- Draw a real header placeholder behind each universe label.
+			local headerRect = rectNew()
+			headerRect.x1 = selectGridOriginX
+			headerRect.y1 = headingY + 3
+			headerRect.x2 = selectGridOriginX + motif.select_info.columns * selectCellPitchY - selectSlotSpacing
+			headerRect.y2 = headingY + selectHeaderHeight - 3
+			rectSetColor(headerRect, 32, 43, 62)
+			rectSetAlpha(headerRect, 185, 0)
+			rectDraw(headerRect, 1)
 			textImgReset(titleData)
 			local groupName = rosterLayout.universeGroups and rosterLayout.universeGroups[universe] and rosterLayout.universeGroups[universe].name or ('UNIVERSO ' .. universe)
 			textImgSetText(titleData, groupName)
-			textImgSetPos(titleData, selectGridOriginX, headingY)
+			textImgSetPos(titleData, selectGridOriginX + 8, headingY + selectHeaderHeight / 2)
 			textImgSetAlign(titleData, -1)
 			textImgSetScale(titleData, 0.30 * selectHeaderScale / 0.55, 0.30 * selectHeaderScale / 0.55)
 			textImgDraw(titleData)
@@ -3378,7 +3390,17 @@ function start.f_selectScreen(demo)
 						else
 							name = start.f_getName(start.p[side].t_selTemp[i].ref, side)
 						end
-						textImgReset(motif.select_info['p' .. side].name.TextSpriteData)
+						local nameText = motif.select_info['p' .. side].name.TextSpriteData
+						textImgReset(nameText)
+						-- Set the live text sprite position; changing motif.name.offset
+						-- after initialization alone does not move its TextSpriteData.
+						if side == 1 then
+							local nx, ny = layoutValue('nameX', nil), layoutValue('nameY', nil)
+						local nw, nh = layoutValue('nameW', nil), layoutValue('nameH', nil)
+						if nx and ny then
+							textImgSetPos(nameText, nx + (nw or 0) / 2, ny + (nh or 0) * 0.75)
+						end
+					end
 						textImgAddPos(
 							motif.select_info['p' .. side].name.TextSpriteData,
 							(i - 1) * motif.select_info['p' .. side].name.spacing[1],
