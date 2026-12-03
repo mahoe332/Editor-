@@ -150,7 +150,8 @@ local function f_normalizeSelectCell(player)
 	return type(entry) == 'table' and type(entry.chars) == 'table'
 end
 
-local function f_selectScrollOffset()
+local selectScrollCurrentOffset = 0
+local function f_selectScrollTargetOffset()
 	local first = start.t_grid and start.t_grid[1] and start.t_grid[1][1]
 	local anchor = start.t_grid and start.t_grid[selectScrollRow + 1] and start.t_grid[selectScrollRow + 1][1]
 	if first == nil or anchor == nil then return 0 end
@@ -158,6 +159,22 @@ local function f_selectScrollOffset()
 	local anchorY = tonumber(anchor.y)
 	if firstY == nil or anchorY == nil then return 0 end
 	return anchorY - firstY
+end
+
+local function f_selectScrollOffset()
+	return selectScrollCurrentOffset
+end
+
+local function f_updateSmoothSelectScroll()
+	local target = f_selectScrollTargetOffset()
+	local difference = target - selectScrollCurrentOffset
+	if math.abs(difference) < 0.5 then
+		selectScrollCurrentOffset = target
+		return false
+	end
+	-- Exponential easing keeps the motion smooth at different frame rates.
+	selectScrollCurrentOffset = selectScrollCurrentOffset + difference * 0.22
+	return true
 end
 
 function start.f_setSelectScroll(row)
@@ -2687,14 +2704,16 @@ function start.f_updateDrawList()
 	local drawList = {}
 	local scrollOffset = f_selectScrollOffset()
 
-	for row = selectScrollRow + 1, math.min(motif.select_info.rows, selectScrollRow + selectViewportRows) do
+	for row = 1, motif.select_info.rows do
 		for col = 1, motif.select_info.columns do
 			local cellIndex = (row - 1) * motif.select_info.columns + col
 			local t = start.t_grid[row][col]
 			local c = col - 1
 			local r = row - 1
+			local rowTop = selectGridOriginY + t.y - scrollOffset
+			local rowVisible = rowTop + selectSlotSize > selectWindow.y1 and rowTop < selectWindow.y2
 
-			if t.skip ~= 1 then
+			if rowVisible and t.skip ~= 1 then
 				local charData = start.f_selGrid(cellIndex)
 				local function getTransforms(base)
 					-- The roster is a flat, compact grid. Ignore per-cell 3D/shear overrides
@@ -3082,6 +3101,7 @@ function start.f_selectScreen(demo)
 	local stageActiveState = false
 	timerSelect = 0
 	selectScrollRow = 0
+	selectScrollCurrentOffset = 0
 	start.escFlag = false
 	local t_teamMenu = {{}, {}}
 	local blinkCount = 0
@@ -3154,6 +3174,10 @@ function start.f_selectScreen(demo)
 			if overRosterPanel and wheelY ~= 0 then
 				start.f_setSelectScroll(selectScrollRow + (wheelY < 0 and 1 or -1))
 			end
+		end
+		local scrollAnimating = f_updateSmoothSelectScroll()
+		if scrollAnimating then
+			start.needUpdateDrawList = true
 		end
 		-- Background can be restored to the original screenpack artwork or switched
 		-- to a plain dark canvas through roster-layout.lua.
