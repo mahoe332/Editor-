@@ -22,132 +22,16 @@ local timerSelect = 0
 local cursorActive = {}
 local cursorDone = {}
 
--- Five compact universes on the left. Retain the screenpack cell dimensions,
--- but set the grid origin and slot spacing for this 7-column roster.
-local selectLayout = {
-	universes = 5, columns = 7, rowsPerUniverse = 5,
-	universeGap = 5, visibleRows = 15,
-	gridX = 24, gridY = 44,
-	viewport = {x1 = 0, y1 = 24, x2 = motif.info.localcoord[1], y2 = motif.info.localcoord[2]}
-}
-local layoutChunk = loadfile('data/ikemen1/roster-layout.lua')
-if layoutChunk then
-	local ok, custom = pcall(layoutChunk)
-	if ok and type(custom) == 'table' then
-		for k, v in pairs(custom) do selectLayout[k] = v end
-	end
-end
--- Compact scheme geometry (px in the screenpack localcoord). Override in data/ikemen1/roster-layout.lua.
-local selectGeoDefaults = {
-	slotSize = 38,      -- tamanho de cada slot
-	slotSpacing = 1,    -- espaco entre slots
-	headerHeight = 18,  -- altura do cabecalho "UNIVERSO n" (ja inclui o espaco ate a grelha)
-	headerScale = 0.55, -- escala do texto do cabecalho
-	gridLeft = 20,      -- margem esquerda da grelha
-	gridTop = 50,       -- topo do primeiro cabecalho
-	universeGap = 5,    -- espaco entre universos
-	visibleRows = 15,   -- linhas visiveis ao mesmo tempo
-	applyGeometry = true,
-}
--- (universeGap e visibleRows ja tem valores acima; as chaves novas so entram se nao definidas)
-for k, v in pairs(selectGeoDefaults) do
-	if selectLayout[k] == nil then selectLayout[k] = v end
-end
-local selectColumns = math.max(1, math.floor(tonumber(selectLayout.columns) or 7))
-local selectGroupGap = math.max(0, tonumber(selectLayout.universeGap) or 5)
--- Keep the active screenpack's native grid position, cell size and spacing.
--- The HTML editor controls universe grouping; visual geometry remains screenpack-owned.
+-- Character-select viewport: seven columns and a vertically scrollable roster.
 local selectScrollRow = 0
-local selectViewportRows = math.max(1, tonumber(selectLayout.visibleRows) or 20)
-local selectWindow = {x1 = 0, y1 = 0, x2 = motif.info.localcoord[1], y2 = motif.info.localcoord[2]}
-
--- Each universe is a continuous section of the ordinary character grid.
-local universeDefs = selectLayout.universeGroups
-if type(universeDefs) ~= 'table' or #universeDefs == 0 then
-	universeDefs = {}
-	local count = math.max(1, tonumber(selectLayout.universes) or 5)
-	local perGroup = math.max(1, tonumber(selectLayout.rowsPerUniverse) or 5) * selectColumns
-	for i = 1, count do
-		table.insert(universeDefs, {name = 'Universo ' .. i, slots = perGroup})
-	end
-end
-local selectUniverses = {}
-local totalGridRows = 0
-for i, def in ipairs(universeDefs) do
-	local slots = math.max(1, math.floor(tonumber(def.slots) or 35))
-	local rows = math.max(1, math.ceil(slots / selectColumns))
-	table.insert(selectUniverses, {
-		name = tostring(def.name or ('Universo ' .. i)),
-		slots = slots,
-		firstRow = totalGridRows + 1,
-		rows = rows
-	})
-	totalGridRows = totalGridRows + rows
-end
-
--- Keep the screenpack's position, cell size, spacing, portraits and name layout.
-motif.select_info.rows = totalGridRows
-motif.select_info.columns = selectColumns
-
--- Apply the compact scheme geometry: resizes slots, spacing and everything drawn inside a slot.
-local selectHeaderH = 0
-if selectLayout.applyGeometry ~= false then
-	local si = motif.select_info
-	selectHeaderH = math.max(0, tonumber(selectLayout.headerHeight) or 0)
-	local newSize = math.max(4, tonumber(selectLayout.slotSize) or si.cell.size[1])
-	local ratio = newSize / si.cell.size[1]
-	local function scaleOf(t)
-		if t ~= nil and t.scale ~= nil then t.scale = {t.scale[1] * ratio, t.scale[2] * ratio} end
-	end
-	scaleOf(si.cell.bg)
-	scaleOf(si.cell.random)
-	scaleOf(si.cell.slot)
-	scaleOf(si.portrait)
-	if si.portrait ~= nil and si.portrait.offset ~= nil then
-		si.portrait.offset = {si.portrait.offset[1] * ratio, si.portrait.offset[2] * ratio}
-	end
-	for n = 1, 8 do
-		local pn = si['p' .. n]
-		if pn ~= nil and pn.cursor ~= nil then
-			for _, st in ipairs({'active', 'done', 'preview'}) do
-				scaleOf(pn.cursor[st])
-			end
-		end
-	end
-	si.cell.size = {newSize, newSize}
-	local sp = tonumber(selectLayout.slotSpacing) or 1
-	si.cell.spacing = {sp, sp}
-	si.pos = {tonumber(selectLayout.gridLeft) or 20, (tonumber(selectLayout.gridTop) or 50) + selectHeaderH}
-end
+local selectViewportRows = 8
+local selectWindow = {x1 = 24, y1 = 70, x2 = 640, y2 = 690}
 
 local function f_selectScrollOffset()
 	local first = start.t_grid[1] and start.t_grid[1][1]
 	local anchor = start.t_grid[selectScrollRow + 1] and start.t_grid[selectScrollRow + 1][1]
 	if first == nil or anchor == nil then return 0 end
 	return anchor.y - first.y
-end
-
--- Desenha "UNIVERSO n" acima de cada bloco visivel (usa a fonte do titulo da selecao).
-function start.f_drawUniverseHeaders()
-	if selectHeaderH <= 0 or start.t_grid[1] == nil then return end
-	local spr = motif.select_info.title and motif.select_info.title.TextSpriteData
-	if spr == nil then return end
-	local scrollOffset = f_selectScrollOffset()
-	local lastRow = math.min(motif.select_info.rows, selectScrollRow + selectViewportRows)
-	for _, universe in ipairs(selectUniverses) do
-		local fr = universe.firstRow
-		if fr >= selectScrollRow + 1 and fr <= lastRow and start.t_grid[fr] ~= nil and start.t_grid[fr][1] ~= nil then
-			local y = motif.select_info.pos[2] + start.t_grid[fr][1].y - scrollOffset - selectHeaderH
-			textImgReset(spr)
-			textImgSetText(spr, universe.name)
-			textImgSetScale(spr, selectLayout.headerScale or 0.55, selectLayout.headerScale or 0.55)
-			textImgSetAlign(spr, 1)
-			textImgSetPos(spr, motif.select_info.pos[1], y)
-			textImgDraw(spr)
-		end
-	end
-	textImgReset(spr)
-	textImgSetAlign(spr, 0)
 end
 
 function start.f_setSelectScroll(row)
@@ -1737,17 +1621,9 @@ for i = 1, motif.select_info.rows * motif.select_info.columns do
 	col = #start.t_grid[row] + 1
 	local cell_spacing = getCellSpacing(col - 1, row - 1)
 	local cell_offset = getCellOffset(col - 1, row - 1)
-	-- Add only the configured vertical gap between universes.
-	local completedGroups = 0
-	for _, universe in ipairs(selectUniverses) do
-		if row > universe.firstRow + universe.rows - 1 then
-			completedGroups = completedGroups + 1
-		end
-	end
-	local groupGap = completedGroups * (selectGroupGap + selectHeaderH)
 	start.t_grid[row][col] = {
 		x = (col - 1) * (motif.select_info.cell.size[1] + cell_spacing[1]) + cell_offset[1],
-		y = (row - 1) * (motif.select_info.cell.size[2] + cell_spacing[2]) + cell_offset[2] + groupGap
+		y = (row - 1) * (motif.select_info.cell.size[2] + cell_spacing[2]) + cell_offset[2]
 	}
 	if start.f_selGrid(i).char ~= nil then
 		start.t_grid[row][col].char = start.f_selGrid(i).char
@@ -3128,7 +3004,6 @@ function start.f_selectScreen(demo)
 			animUpdate(item.anim)
 		end
 		batchDraw(staticDrawList)
-		start.f_drawUniverseHeaders()
 		-- team and select menu
 		if blinkCount < motif.select_info.p2.cursor.switchtime then
 			blinkCount = blinkCount + 1
