@@ -77,11 +77,18 @@ if type(main.t_selGrid) == 'table' and #main.t_selGrid > 0 then
 end
 local selectGridOriginY = selectGridTop + selectHeaderHeight
 local selectWindow = {
-	x1 = selectPanelX,
-	y1 = selectPanelY,
-	x2 = math.min(motif.info.localcoord[1], selectPanelX + selectPanelW),
-	y2 = math.min(motif.info.localcoord[2], selectPanelY + selectPanelH)
+	x1 = math.max(0, math.min(motif.info.localcoord[1] - 1, selectPanelX)),
+	y1 = math.max(0, math.min(motif.info.localcoord[2] - 1, selectPanelY)),
+	x2 = math.max(0, math.min(motif.info.localcoord[1], selectPanelX + selectPanelW)),
+	y2 = math.max(0, math.min(motif.info.localcoord[2], selectPanelY + selectPanelH))
 }
+-- Allocate drawing rectangles once. Creating new engine rectangles every frame
+-- can exhaust renderer resources on long character-select sessions.
+local selectPanelRect = rectNew()
+local selectHeaderRects = {}
+for i = 1, selectUniverseCount do
+	selectHeaderRects[i] = rectNew()
+end
 local selectPanelColor = rosterLayout.panelColor or {10, 13, 20}
 local selectPanelAlpha = math.max(0, math.min(255, layoutValue('panelAlpha', 210)))
 local selectSlotSize = layoutValue('slotSize', motif.select_info.cell.size[2])
@@ -3153,12 +3160,13 @@ function start.f_selectScreen(demo)
 		end
 		-- Draw the roster as a separate overlay panel. Its viewport is fixed;
 		-- the complete character list is translated underneath it by mouse wheel.
-		local panelRect = rectNew()
-		rectSetWindow(panelRect, selectWindow.x1, selectWindow.y1, selectWindow.x2, selectWindow.y2)
-		rectSetColor(panelRect, selectPanelColor[1] or 10, selectPanelColor[2] or 13, selectPanelColor[3] or 20)
-		rectSetAlpha(panelRect, selectPanelAlpha, 0)
-		rectUpdate(panelRect)
-		rectDraw(panelRect, 1)
+		if selectWindow.x2 > selectWindow.x1 and selectWindow.y2 > selectWindow.y1 then
+			rectSetWindow(selectPanelRect, selectWindow.x1, selectWindow.y1, selectWindow.x2, selectWindow.y2)
+			rectSetColor(selectPanelRect, selectPanelColor[1] or 10, selectPanelColor[2] or 13, selectPanelColor[3] or 20)
+			rectSetAlpha(selectPanelRect, selectPanelAlpha, 0)
+			rectUpdate(selectPanelRect)
+			rectDraw(selectPanelRect, 1)
+		end
 		-- Draw a small screen title and one compact heading for each universe.
 		-- Use the already-rendered player name text object for headings.
 		-- Some screenpacks configure the general title sprite in a way that
@@ -3171,16 +3179,21 @@ function start.f_selectScreen(demo)
 			local headingY = selectGridOriginY + (firstCellOfGroup and firstCellOfGroup.y or (headingRow * selectCellPitchY
 				+ math.floor(headingRow / selectRowsPerUniverse) * selectGroupGap)) - selectHeaderHeight - f_selectScrollOffset()
 			-- Headers scroll with their universe and are only drawn inside the viewport.
-			if headingY + selectHeaderHeight >= selectWindow.y1 and headingY <= selectWindow.y2 then
-				local headerRect = rectNew()
+			if headingY + selectHeaderHeight > selectWindow.y1 and headingY < selectWindow.y2 then
+				local headerRect = selectHeaderRects[universe]
 				local headerTop = math.max(selectWindow.y1, headingY + 3)
 				local headerBottom = math.min(selectWindow.y2, headingY + selectHeaderHeight - 3)
-				rectSetWindow(headerRect, selectGridOriginX, headerTop,
-					math.min(selectWindow.x2, selectGridOriginX + motif.select_info.columns * selectCellPitchY - selectSlotSpacing), headerBottom)
-				rectSetColor(headerRect, 32, 43, 62)
-				rectSetAlpha(headerRect, 185, 0)
-				rectUpdate(headerRect)
-				rectDraw(headerRect, 1)
+				local headerLeft = math.max(selectWindow.x1, selectGridOriginX)
+				local headerRight = math.min(selectWindow.x2, selectGridOriginX + motif.select_info.columns * selectCellPitchY - selectSlotSpacing)
+				-- A partly clipped heading can produce an inverted rectangle at the
+				-- viewport edge. Only send valid rectangles to the renderer.
+				if headerRect and headerRight > headerLeft and headerBottom > headerTop then
+					rectSetWindow(headerRect, headerLeft, headerTop, headerRight, headerBottom)
+					rectSetColor(headerRect, 32, 43, 62)
+					rectSetAlpha(headerRect, 185, 0)
+					rectUpdate(headerRect)
+					rectDraw(headerRect, 1)
+				end
 				if headingY >= selectWindow.y1 and headingY + selectHeaderHeight <= selectWindow.y2 then
 					textImgReset(titleData)
 					local groupName = rosterLayout.universeGroups and rosterLayout.universeGroups[universe] and rosterLayout.universeGroups[universe].name or ('UNIVERSO ' .. universe)
