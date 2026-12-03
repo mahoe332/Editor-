@@ -4,6 +4,8 @@ return {
 	resW = 1280, resH = 720,
 	universes = 5, columns = 7, rowsPerUniverse = 5,
 	slotSize = 34, slotSpacing = 2,
+	slotPortraitScale = 0.28, slotBgScale = 0.70,
+	portraitScale = 0.75,
 	headerHeight = 18, headerScale = 0.55, universeGap = 5,
 	gridLeft = 20, gridTop = 50, visibleRows = 15,
 	portraitX = 700, portraitY = 46, portraitW = 500, portraitH = 560,
