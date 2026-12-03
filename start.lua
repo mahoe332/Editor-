@@ -1668,7 +1668,10 @@ for i = 1, motif.select_info.rows * motif.select_info.columns do
 	local cell_offset = getCellOffset(col - 1, row - 1)
 	start.t_grid[row][col] = {
 		x = (col - 1) * (motif.select_info.cell.size[1] + cell_spacing[1]) + cell_offset[1],
-		y = (row - 1) * (motif.select_info.cell.size[2] + cell_spacing[2]) + cell_offset[2]
+		-- Five universes, each with five rows. Reserve 18 px for its heading
+		-- plus a 5 px visual break before the next universe.
+		y = (row - 1) * (motif.select_info.cell.size[2] + cell_spacing[2])
+			+ cell_offset[2] + math.floor((row - 1) / 5) * 23
 	}
 	if start.f_selGrid(i).char ~= nil then
 		start.t_grid[row][col].char = start.f_selGrid(i).char
