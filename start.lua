@@ -1764,13 +1764,11 @@ for i = 1, motif.select_info.rows * motif.select_info.columns do
 		start.t_grid[row] = {}
 	end
 	col = #start.t_grid[row] + 1
-	local cell_spacing = getCellSpacing(col - 1, row - 1)
-	local cell_offset = getCellOffset(col - 1, row - 1)
 	start.t_grid[row][col] = {
-		x = (col - 1) * (motif.select_info.cell.size[1] + cell_spacing[1]) + cell_offset[1],
-		-- Use fixed vertical pitch for every slot. Do not inherit row-specific
-		-- spacing/offsets from the original screenpack: those can compress rows
-		-- and cause the final universe groups to overlap.
+		-- Use a uniform horizontal and vertical pitch for every slot. The
+		-- original screenpack's per-cell spacing/offset overrides can shift or
+		-- skew early rows, making the first universes look different.
+		x = (col - 1) * (selectSlotSize + selectSlotSpacing),
 		y = (row - 1) * selectCellPitchY
 			+ math.floor((row - 1) / selectRowsPerUniverse) * selectGroupGap
 	}
