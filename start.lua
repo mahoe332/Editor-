@@ -4148,9 +4148,17 @@ function start.f_selectMenu(side, cmd, player, member, selectState, demo)
 			-- Mouse controls player 1 and follows the exact grid geometry used by the renderer.
 			if not demo and side == 1 and not start.p[side].inPalMenu then
 				local mx, my, mouseInside = main.f_mouseLocalPosition()
-				local scrollOffset = f_selectScrollOffset()
-				mouseInside = mouseInside and mx >= selectWindow.x1 and mx <= selectWindow.x2 and my >= selectWindow.y1 and my <= selectWindow.y2
-				my = my + (tonumber(scrollOffset) or 0)
+				local scrollOffset = tonumber(f_selectScrollOffset()) or 0
+				-- getMouseNormalized() returns nil coordinates whenever the pointer
+				-- is outside the game window. Do not compare or add to nil values.
+				if type(mx) == 'number' and type(my) == 'number' then
+					mouseInside = mouseInside
+						and mx >= selectWindow.x1 and mx <= selectWindow.x2
+						and my >= selectWindow.y1 and my <= selectWindow.y2
+					my = my + scrollOffset
+				else
+					mouseInside = false
+				end
 				for row = selectScrollRow + 1, math.min(motif.select_info.rows, selectScrollRow + selectViewportRows) do
 					for col = 1, motif.select_info.columns do
 						local cell = start.t_grid[row] and start.t_grid[row][col]
