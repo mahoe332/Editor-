@@ -3135,13 +3135,10 @@ function start.f_selectScreen(demo)
 			bgDraw(motif.selectbgdef.BGDef, 0)
 		end
 		-- Draw a small screen title and one compact heading for each universe.
-		local titleData = motif.select_info.title.TextSpriteData
-		textImgReset(titleData)
-		textImgSetText(titleData, 'SELECAO DE PERSONAGENS')
-		textImgSetPos(titleData, 20, 25)
-		textImgSetAlign(titleData, -1)
-		textImgSetScale(titleData, 0.30, 0.30)
-		textImgDraw(titleData)
+		-- Use the already-rendered player name text object for headings.
+		-- Some screenpacks configure the general title sprite in a way that
+		-- prevents dynamically replacing its text from being displayed.
+		local titleData = motif.select_info.p1.name.TextSpriteData
 		local universeCount = math.min(selectUniverseCount, math.ceil(motif.select_info.rows / selectRowsPerUniverse))
 		for universe = 1, universeCount do
 			local headingRow = (universe - 1) * selectRowsPerUniverse
