@@ -237,6 +237,10 @@ return {
 	universeGap = ${S.universeGap},
 	gridLeft = ${S.gridLeft}, gridTop = ${S.gridTop},
 	visibleRows = ${S.visibleRows},
+	portraitX = ${S.portrait.x}, portraitY = ${S.portrait.y},
+	portraitW = ${S.portrait.w}, portraitH = ${S.portrait.h},
+	nameX = ${S.name.x}, nameY = ${S.name.y},
+	nameW = ${S.name.w}, nameH = ${S.name.h},
 	universeGroups = {
 ${g}	},
 }
@@ -275,7 +279,9 @@ fileIn.onchange=async()=>{
     if (mode==="json"||f.name.endsWith(".json")){ Object.assign(S,JSON.parse(t)); }
     else {
       const num=k=>{const m=t.match(new RegExp("\\b"+k+"\\s*=\\s*(-?[\\d.]+)"));return m?parseFloat(m[1]):undefined;};
-      for (const k of ["universes","columns","rowsPerUniverse","slotSize","slotSpacing","headerHeight","headerScale","universeGap","gridLeft","gridTop","visibleRows"]){ const v=num(k); if(v!==undefined) S[k]=v; }
+      for (const k of ["resW","resH","universes","columns","rowsPerUniverse","slotSize","slotSpacing","headerHeight","headerScale","universeGap","gridLeft","gridTop","visibleRows","portraitX","portraitY","portraitW","portraitH","nameX","nameY","nameW","nameH"]){ const v=num(k); if(v!==undefined) S[k]=v; }
+      if(S.portraitX!==undefined){ S.portrait={x:S.portraitX,y:S.portraitY,w:S.portraitW,h:S.portraitH}; }
+      if(S.nameX!==undefined){ S.name={x:S.nameX,y:S.nameY,w:S.nameW,h:S.nameH}; }
       const names=[...t.matchAll(/name\s*=\s*(['"])(.*?)\1\s*,\s*slots/g)].map(m=>m[2]); if(names.length){ S.names=names; S.universes=names.length; }
     }
     sync(); draw();
