@@ -3039,28 +3039,30 @@ function start.f_selectScreen(demo)
 		bgDraw(motif.selectbgdef.BGDef, 0)
 		-- draw title
 		textImgDraw(motif.select_info.title.TextSpriteData)
-		-- Draw a visible placeholder heading for each five-row universe.
-		-- Reuse the screenpack title font/style and offset it into the roster area.
+		-- Draw compact universe headings inside the roster panel.
+		-- Set absolute position and scale: AddPos would accumulate the screenpack's
+		-- original title offset and leave these labels clipped at the left edge.
 		local universeCount = math.ceil(motif.select_info.rows / 5)
+		local titleData = motif.select_info.title.TextSpriteData
 		for universe = 1, universeCount do
 			local headingRow = (universe - 1) * 5
 			local headingY = selectGridOriginY + headingRow * selectCellPitchY
 				+ math.floor(headingRow / 5) * 23 - 18
-			local titleData = motif.select_info.title.TextSpriteData
 			textImgReset(titleData)
 			textImgSetText(titleData, 'UNIVERSO ' .. universe)
-			textImgAddPos(titleData, math.floor(selectWindow.x2 / 2) - motif.select_info.title.offset[1],
-				headingY - motif.select_info.title.offset[2])
+			textImgSetPos(titleData, math.floor(selectWindow.x2 / 2), headingY)
+			textImgSetAlign(titleData, 0)
+			textImgSetScale(titleData, 0.35, 0.35)
 			textImgDraw(titleData)
 		end
-		-- Restore the actual game-mode title after borrowing its text sprite.
+		-- Restore the original title sprite completely for the next frame.
+		textImgReset(titleData)
 		local selectTitleText = motif.select_info.title.text[gameMode()]
 		if main.teamarcade then
 			selectTitleText = motif.select_info.title.text.teamarcade
 		end
 		if selectTitleText ~= nil then
-			textImgReset(motif.select_info.title.TextSpriteData)
-			textImgSetText(motif.select_info.title.TextSpriteData, selectTitleText)
+			textImgSetText(titleData, selectTitleText)
 		end
 		-- draw portraits
 		for side = 1, 2 do
