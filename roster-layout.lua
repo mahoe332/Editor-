@@ -2,6 +2,8 @@
 -- Resolucao do screenpack: 1280x720
 -- Cole em data/ikemen1/roster-layout.lua
 return {
+	backgroundMode = 'original', -- 'original' or 'dark'
+	backgroundClearColor = {12, 14, 18},
 	universes = 5, columns = 7, rowsPerUniverse = 5,
 	slotSize = 49, slotSpacing = 5,
 	slotPortraitScale = 0.46, slotBgScale = 0.45,
