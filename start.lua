@@ -27,6 +27,28 @@ local selectScrollRow = 0
 local selectViewportRows = 8
 local selectWindow = {x1 = 24, y1 = 70, x2 = 640, y2 = 690}
 
+-- Keep cursor coordinates inside the actual selectable grid.
+-- This also repairs stale cursor positions restored from an older layout.
+local function f_normalizeSelectCell(player)
+	local cols = math.max(1, motif.select_info.columns or 1)
+	local rows = math.max(1, motif.select_info.rows or 1)
+	local cursor = start.c[player]
+	cursor.selX = math.max(0, math.min(cols - 1, math.floor(tonumber(cursor.selX) or 0)))
+	cursor.selY = math.max(0, math.min(rows - 1, math.floor(tonumber(cursor.selY) or 0)))
+	local gridCount = math.min(rows * cols, #(main.t_selGrid or {}))
+	if gridCount < 1 then
+		return false
+	end
+	local cell = cursor.selY * cols + cursor.selX + 1
+	if cell > gridCount then
+		cell = gridCount
+		cursor.selY = math.floor((cell - 1) / cols)
+		cursor.selX = (cell - 1) % cols
+	end
+	local entry = main.t_selGrid[cell]
+	return type(entry) == 'table' and type(entry.chars) == 'table'
+end
+
 local function f_selectScrollOffset()
 	local first = start.t_grid[1] and start.t_grid[1][1]
 	local anchor = start.t_grid[selectScrollRow + 1] and start.t_grid[selectScrollRow + 1][1]
@@ -1570,6 +1592,9 @@ function start.f_slotSelected(cell, side, cmd, player, x, y, mouseClick)
 		return false, false
 	end
 	local grid = main.t_selGrid[cell]
+	if type(grid) ~= 'table' or type(grid.chars) ~= 'table' then
+		return false, false
+	end
 	if #grid.chars > 0 then
 		local original_slot = grid.slot
 		local selected = false
@@ -3933,9 +3958,12 @@ function start.f_selectMenu(side, cmd, player, member, selectState, demo)
 					start.p[side].t_cursor[member] = nil
 				end
 			end
+			-- Repair out-of-range coordinates before movement and selection.
+			f_normalizeSelectCell(player)
 			-- calculate current position
 			if not demo then
 				start.c[player].selX, start.c[player].selY = start.f_cellMovement(start.c[player].selX, start.c[player].selY, cmd, side, start.f_getCursorData(player).cursor.move.snd)
+				f_normalizeSelectCell(player)
 				f_ensureSelectCursorVisible(start.c[player].selY)
 			end
 			-- Mouse controls player 1 and follows the exact grid geometry used by the renderer.
@@ -3965,6 +3993,10 @@ function start.f_selectMenu(side, cmd, player, member, selectState, demo)
 			if start.p[side].mousePending == member and start.p[side].t_selTemp[member] ~= nil then
 				mouseClick = true
 				start.p[side].mousePending = nil
+			end
+			local cellValid = f_normalizeSelectCell(player)
+			if not cellValid then
+				return
 			end
 			start.c[player].cell = start.c[player].selX + motif.select_info.columns * start.c[player].selY
 			local demoAtTarget = demo and demo.step == #demo.path
