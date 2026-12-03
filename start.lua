@@ -25,8 +25,9 @@ local cursorDone = {}
 -- Character-select viewport. Keep the roster inside the left half of the
 -- active screenpack coordinate space instead of using fixed 640x690 coordinates.
 local selectScrollRow = 0
-local selectGridOriginX = math.max(4, math.floor(motif.info.localcoord[1] * 0.025))
-local selectGridOriginY = math.max(24, math.floor(motif.info.localcoord[2] * 0.08))
+-- Match the 1280x720 roster editor layout: left roster, reserved header band.
+local selectGridOriginX = 20
+local selectGridOriginY = 68
 local selectWindow = {
 	x1 = 0,
 	y1 = 0,
@@ -34,10 +35,9 @@ local selectWindow = {
 	y2 = motif.info.localcoord[2]
 }
 local selectCellPitchY = motif.select_info.cell.size[2] + (motif.select_info.cell.spacing[2] or 0)
-local selectViewportRows = math.max(1, math.min(
-	motif.select_info.rows,
-	math.floor((selectWindow.y2 - selectGridOriginY - 8) / math.max(1, selectCellPitchY))
-))
+-- Fifteen rows fit in the viewport while allowing the five 5-row universes
+-- to be browsed with the mouse wheel.
+local selectViewportRows = math.max(1, math.min(15, motif.select_info.rows))
 
 -- Keep cursor coordinates inside the actual selectable grid.
 -- This also repairs stale cursor positions restored from an older layout.
@@ -812,7 +812,7 @@ function start.f_animGet(ref, side, member, params, velParams, loop, srcAnim)
 				local charInfo = start.f_getCharData(ref)
 				-- Keep the large player-face preview proportional to the compact roster panel.
 				-- The character sprite itself is drawn separately and keeps its normal scale.
-				local portraitFit = 0.12
+				local portraitFit = 1.0
 				local xscale = portraitFit * charInfo.portraitscale * motif.info.localcoord[1] / charInfo.localcoord
 				local yscale = xscale
 				if v[2] == -1 then
@@ -1043,8 +1043,12 @@ function start.f_drawPortraits(t_portraits, side, t, subname, last, iconDone)
 			end
 		end
 	end
-	-- face2 layer (if present)
-	drawPortraitLayer(t_portraits, side, t, 'face2', last, 'face2_data')
+	-- The roster uses one large portrait in the right-hand preview panel.
+	-- The old perspective face2 layer belongs to the original full-screen layout
+	-- and spills into the roster viewport, so keep it disabled on character select.
+	if t ~= motif.select_info then
+		drawPortraitLayer(t_portraits, side, t, 'face2', last, 'face2_data')
+	end
 	-- primary face layer
 	drawPortraitLayer(t_portraits, side, t, subname, last, 'face_data')
 	-- draw order icons (unchanged, still using main face params)
