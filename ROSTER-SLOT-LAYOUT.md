@@ -22,7 +22,7 @@ universeGroups = {
 - `row`: visual row inside this universe.
 - `slots`: number of configured entries. It is retained for compatibility with the earlier editor format.
 
-Character indices must be unique across all universes. Two slots in the same universe cannot occupy the same column and row. Empty positions are allowed.
+Character indices must be unique across all universes. Two slots in the same universe cannot occupy the same column and row. Empty positions are allowed. The editor supports up to 30 universes, 30 columns and 30 local rows per universe. Its slot controls can swap the visual positions of any two slots in the selected universe.
 
 Removing a slot from the editor removes it from the roster display; it does not delete or rewrite its entry in `select.def`. Reordering universes changes their visual order but does not change the character indices.
 
