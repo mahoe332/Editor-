@@ -127,6 +127,10 @@ selectLayout.presentation.portrait = {
 	y = 110,
 	scale = 0.85,
 }
+selectLayout.presentation.name = {
+	x = 700,
+	y = 590,
+}
 local function applyRosterPortraitLayout(portraitParams)
 	if type(portraitParams) ~= 'table' then return end
 	if type(portraitParams.pos) == 'table' then
@@ -1082,6 +1086,14 @@ local function drawPortraitLayer(t_portraits, side, t, subname, last, dataField)
 	-- "next player replaces previous one" case
 	local idx = clamp(t_portraitPriority[side] or 1, 1, lastIdx)
 	local paramsSide, params = getParams(side, idx, t, subname)
+	-- Apply the right-hand preview position at the actual draw point. The
+	-- portrait renderer uses paramsSide.pos, not params.pos.
+	if side == 1 and idx == 1 and subname == 'face'
+		and selectLayout.presentation.portrait
+		and type(paramsSide.pos) == 'table' then
+		paramsSide.pos[1] = selectLayout.presentation.portrait.x
+		paramsSide.pos[2] = selectLayout.presentation.portrait.y
+	end
 	local pn = 2 * (1 - 1) + side
 	local offsetKey = 'select_info.p' .. pn .. '.face.offset'
 	if paramsSide.num == 1 and last then
@@ -3402,11 +3414,17 @@ function start.f_selectScreen(demo)
 							name = start.f_getName(start.p[side].t_selTemp[i].ref, side)
 						end
 						textImgReset(motif.select_info['p' .. side].name.TextSpriteData)
-						textImgAddPos(
-							motif.select_info['p' .. side].name.TextSpriteData,
-							(i - 1) * motif.select_info['p' .. side].name.spacing[1],
-							(i - 1) * motif.select_info['p' .. side].name.spacing[2]
-						)
+						local nameParams = motif.select_info['p' .. side].name
+						local nameOffsetX = (i - 1) * nameParams.spacing[1]
+						local nameOffsetY = (i - 1) * nameParams.spacing[2]
+						-- Keep the screenpack's text style, but move P1's displayed
+						-- name to the right-hand preview area.
+						if side == 1 and i == #start.p[side].t_selTemp
+							and type(nameParams.pos) == 'table' then
+							nameOffsetX = nameOffsetX + selectLayout.presentation.name.x - nameParams.pos[1]
+							nameOffsetY = nameOffsetY + selectLayout.presentation.name.y - nameParams.pos[2]
+						end
+						textImgAddPos(nameParams.TextSpriteData, nameOffsetX, nameOffsetY)
 						textImgSetText(motif.select_info['p' .. side].name.TextSpriteData, name)
 						textImgDraw(motif.select_info['p' .. side].name.TextSpriteData)
 					end
