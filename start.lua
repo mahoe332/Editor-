@@ -22,237 +22,59 @@ local timerSelect = 0
 local cursorActive = {}
 local cursorDone = {}
 
--- Optional layout exported by editor-layout-selecao.html.
--- Put roster-layout.lua in data/ikemen1/. The fallback keeps the screenpack
--- usable when no editor-generated file is present.
-local rosterLayout = {}
-local layoutOk, layoutData = false, nil
-
--- Load the exported file from the game folder first. require() may fail
--- when the active Lua package.path does not include the screenpack folder.
-if type(dofile) == 'function' then
-	layoutOk, layoutData = pcall(dofile, 'data/ikemen1/roster-layout.lua')
-	if not layoutOk then
-		layoutOk, layoutData = pcall(dofile, 'roster-layout.lua')
-	end
-end
-if not layoutOk then
-	layoutOk, layoutData = pcall(require, 'data.ikemen1.roster-layout')
-end
-if not layoutOk then
-	layoutOk, layoutData = pcall(require, 'roster-layout')
-end
-if layoutOk and type(layoutData) == 'table' then
-	rosterLayout = layoutData
-else
-	print('[Roster Layout] roster-layout.lua not loaded; using system.def defaults.')
-end
-local function layoutValue(key, fallback)
-	local value = rosterLayout[key]
-	if type(value) == 'number' then return value end
-	return fallback
-end
-
--- Geometry helpers are kept in roster.lua so the editor and game use one
--- consistent definition of a slot's position and clipping rectangle.
-local rosterGeometry = nil
-local rosterModuleOk, rosterModule = pcall(require, 'roster')
-if rosterModuleOk and type(rosterModule) == 'table' then
-	rosterGeometry = rosterModule
-elseif type(dofile) == 'function' then
-	rosterModuleOk, rosterModule = pcall(dofile, 'roster.lua')
-	if rosterModuleOk and type(rosterModule) == 'table' then
-		rosterGeometry = rosterModule
-	end
-end
-if rosterGeometry == nil then
-	print('[Roster] roster.lua not loaded; using internal geometry fallback.')
-	rosterGeometry = {
-		cellPosition = function(col, row, size, spacing, rowsPerGroup, groupGap)
-			return (col - 1) * (size + spacing),
-				(row - 1) * (size + spacing) + math.floor((row - 1) / rowsPerGroup) * groupGap
-		end,
-		clipRect = function(x, y, size, viewport)
-			return math.max(viewport.x1, x), math.max(viewport.y1, y),
-				math.min(viewport.x2, x + size), math.min(viewport.y2, y + size)
-		end,
-	}
-end
+-- Character select presentation is configured by the standalone roster system.
+-- The Ikemen core still owns character loading, validation and match transitions.
+local rosterSystem = require('external.script.roster')
+local selectLayout = rosterSystem.loadConfig()
+-- Public extension points: custom roster modules can inspect the normalized config
+-- and use the same grid builder without editing Ikemen's character-selection rules.
+start.rosterConfig = selectLayout
+start.rosterSystem = rosterSystem
+local selectColumns = selectLayout.grid.columns
+local selectGroupGap = selectLayout.grid.universeGap
+local selectMinCellGap = selectLayout.grid.minimumCellGap
 local selectScrollRow = 0
-local selectPanelX = layoutValue('panelX', 0)
-local selectPanelY = layoutValue('panelY', 0)
-local selectPanelW = math.max(1, layoutValue('panelW', math.floor(motif.info.localcoord[1] * 0.5)))
-local selectPanelH = math.max(1, layoutValue('panelH', motif.info.localcoord[2]))
-local selectGridOriginX = selectPanelX + layoutValue('gridLeft', 20)
-local selectGridTop = selectPanelY + layoutValue('gridTop', 50)
-local selectHeaderHeight = layoutValue('headerHeight', 18)
-local selectUniverseGap = layoutValue('universeGap', 5)
-local selectHeaderScale = layoutValue('headerScale', 0.55)
-local selectRowsPerUniverse = math.max(1, math.floor(layoutValue('rowsPerUniverse', 5)))
-local selectUniverseCount = math.max(1, math.min(30, math.floor(layoutValue('universes', math.ceil(motif.select_info.rows / selectRowsPerUniverse)))))
-local configuredColumns = math.max(1, math.floor(layoutValue('columns', motif.select_info.columns)))
-local configuredRows = selectUniverseCount * selectRowsPerUniverse
-
--- Optional per-slot layout exported by editor-roster-layout.html.
--- character is the 1-based position in select.def; col/row are local to
--- the universe. Empty positions are represented by harmless empty cells.
-local customSlotLayout = false
-local slotGroups = type(rosterLayout.universeGroups) == 'table' and rosterLayout.universeGroups or {}
-local customMaxLocalRow = 0
-local customMaxColumn = configuredColumns
-for _, group in ipairs(slotGroups) do
-	if type(group) == 'table' and type(group.slotLayout) == 'table' then
-		customSlotLayout = true
-		for _, slot in ipairs(group.slotLayout) do
-			if type(slot) == 'table' then
-				local localRow = math.floor(tonumber(slot.row) or 0)
-				local col = math.floor(tonumber(slot.col) or 0)
-				if localRow > 0 and localRow <= 30 then customMaxLocalRow = math.max(customMaxLocalRow, localRow) end
-				if col > 0 and col <= 30 then customMaxColumn = math.max(customMaxColumn, col) end
-			end
-		end
-	end
-end
-
-if customSlotLayout and type(main.t_selGrid) == 'table' then
-	selectRowsPerUniverse = math.min(30, math.max(1, customMaxLocalRow, selectRowsPerUniverse))
-	configuredColumns = math.max(1, math.min(30, customMaxColumn))
-	configuredRows = selectUniverseCount * selectRowsPerUniverse
-	local sourceGrid = {}
-	for i, cell in ipairs(main.t_selGrid) do sourceGrid[i] = cell end
-	local arranged = {}
-	local arrangedCount = configuredRows * configuredColumns
-	for i = 1, arrangedCount do arranged[i] = {chars = {}, slot = 1} end
-	local usedSources, usedTargets = {}, {}
-	for universe, group in ipairs(slotGroups) do
-		if type(group) == 'table' and type(group.slotLayout) == 'table' then
-			for _, slot in ipairs(group.slotLayout) do
-				if type(slot) == 'table' then
-					local sourceIndex = math.floor(tonumber(slot.character) or 0)
-					local col = math.floor(tonumber(slot.col) or 0)
-					local localRow = math.floor(tonumber(slot.row) or 0)
-					local row = (universe - 1) * selectRowsPerUniverse + localRow
-					local targetIndex = (row - 1) * configuredColumns + col
-					if sourceIndex >= 1 and sourceIndex <= #sourceGrid
-						and col >= 1 and col <= configuredColumns and col <= 30
-						and localRow >= 1 and localRow <= selectRowsPerUniverse
-						and not usedSources[sourceIndex] and not usedTargets[targetIndex] then
-						arranged[targetIndex] = sourceGrid[sourceIndex]
-						usedSources[sourceIndex] = true
-						usedTargets[targetIndex] = true
-					end
-				end
-			end
-		end
-	end
-	-- Preserve the original table identity because other engine modules may
-	-- retain a reference to main.t_selGrid.
-	for i = #main.t_selGrid, 1, -1 do main.t_selGrid[i] = nil end
-	for i = 1, arrangedCount do main.t_selGrid[i] = arranged[i] end
-	motif.select_info.columns = configuredColumns
-	motif.select_info.rows = configuredRows
-else
-	-- Legacy layouts keep their original row-major select.def order.
-	if type(main.t_selGrid) == 'table' and #main.t_selGrid > 0 then
-		local availableRows = math.floor(#main.t_selGrid / configuredColumns)
-		if availableRows > 0 then
-			motif.select_info.columns = configuredColumns
-			motif.select_info.rows = math.min(configuredRows, availableRows)
-		end
-	end
-end
-local selectGridOriginY = selectGridTop + selectHeaderHeight
+local selectViewportRows = selectLayout.grid.visibleRows
 local selectWindow = {
-	x1 = math.max(0, math.min(motif.info.localcoord[1] - 1, selectPanelX)),
-	y1 = math.max(0, math.min(motif.info.localcoord[2] - 1, selectPanelY)),
-	x2 = math.max(0, math.min(motif.info.localcoord[1], selectPanelX + selectPanelW)),
-	y2 = math.max(0, math.min(motif.info.localcoord[2], selectPanelY + selectPanelH))
+	x1 = selectLayout.viewport.x1,
+	y1 = selectLayout.viewport.y1,
+	-- Default to the left half of the screen; roster.lua can override this viewport.
+	x2 = selectLayout.viewport.x2 or (motif.info.localcoord[1] * 0.5),
+	y2 = selectLayout.viewport.y2 or motif.info.localcoord[2]
 }
--- Overlay rectangles are initialized lazily inside f_selectScreen, after
--- the engine renderer is ready, and then reused between frames.
-local selectPanelRect = nil
-local selectHeaderRects = {}
-local selectPanelColor = rosterLayout.panelColor or {10, 13, 20}
-local selectPanelAlpha = math.max(0, math.min(255, layoutValue('panelAlpha', 210)))
-local selectSlotSize = layoutValue('slotSize', motif.select_info.cell.size[2])
-local selectSlotSpacing = layoutValue('slotSpacing', motif.select_info.cell.spacing[2] or 0)
-local selectSlotPortraitScale = layoutValue('slotPortraitScale', motif.select_info.portrait.scale[1])
-local selectSlotBgScale = layoutValue('slotBgScale', motif.select_info.cell.bg.scale[1])
--- The original screenpack cursor is intentionally tiny; enlarge it to match
--- the actual cell size used by this compact roster.
-local selectCursorScale = layoutValue('cursorScale', 3.0)
-motif.select_info.cell.size = {selectSlotSize, selectSlotSize}
-motif.select_info.cell.spacing = {selectSlotSpacing, selectSlotSpacing}
-motif.select_info.portrait.scale = {selectSlotPortraitScale, selectSlotPortraitScale}
-motif.select_info.cell.bg.scale = {selectSlotBgScale, selectSlotBgScale}
-motif.select_info.cell.random.scale = {selectSlotBgScale, selectSlotBgScale}
-local selectCellPitchY = selectSlotSize + selectSlotSpacing
-local selectGroupGap = selectHeaderHeight + selectUniverseGap
 
--- Per-universe free offsets exported by the visual editor (screen pixels).
-local function f_universeOffset(row)
-	local universe = math.floor(math.max(0, (tonumber(row) or 1) - 1) / selectRowsPerUniverse) + 1
-	local group = slotGroups[universe]
-	if type(group) ~= 'table' then return 0, 0 end
-	return tonumber(group.x) or 0, tonumber(group.y) or 0
-end
-local selectViewportRows = math.max(1, math.min(
-	layoutValue('visibleRows', 10), motif.select_info.rows
-))
--- Apply the portrait rectangle exported by the visual editor.
--- The face anchor is centered in the editable rectangle and the window clips
--- the artwork to that rectangle, so position/size/scale controls all affect
--- the in-game preview instead of only changing the editor mock-up.
-if motif.select_info.p1 and motif.select_info.p1.face then
-	local face = motif.select_info.p1.face
-	local px = layoutValue('portraitX', 700)
-	local py = layoutValue('portraitY', 110)
-	local pw = math.max(1, layoutValue('portraitW', 500))
-	local ph = math.max(1, layoutValue('portraitH', 460))
-	local ps = layoutValue('portraitScale', 0.85)
-	face.offset = {px + pw / 2, py + ph / 2}
-	face.window = {px, py, px + pw, py + ph}
-	face.scale = {ps, ps}
-end
-if motif.select_info.p1 then
-	local nx, ny = layoutValue('nameX', nil), layoutValue('nameY', nil)
-	local nw, nh = layoutValue('nameW', nil), layoutValue('nameH', nil)
-	if nx and ny then
-		motif.select_info.p1.name.offset = {nx + (nw or 0) / 2, ny + (nh or 0) * 0.75}
-	end
-end
+local selectUniverses, totalGridRows = rosterSystem.buildUniverseRows(selectLayout)
+motif.select_info.rows = totalGridRows
+motif.select_info.columns = selectColumns
+motif.select_info.pos[1] = selectLayout.grid.x
+motif.select_info.pos[2] = selectLayout.grid.y
 
--- Keep cursor coordinates inside the actual selectable grid.
--- This also repairs stale cursor positions restored from an older layout.
-local function f_normalizeSelectCell(player)
-	local cols = math.max(1, motif.select_info.columns or 1)
-	local rows = math.max(1, motif.select_info.rows or 1)
-	local cursor = start.c[player]
-	cursor.selX = math.max(0, math.min(cols - 1, math.floor(tonumber(cursor.selX) or 0)))
-	cursor.selY = math.max(0, math.min(rows - 1, math.floor(tonumber(cursor.selY) or 0)))
-	local gridCount = math.min(rows * cols, #(main.t_selGrid or {}))
-	if gridCount < 1 then
-		return false
+-- When no custom viewport is supplied, fit the clipping window tightly to
+-- the visible roster rows. The old full-screen viewport left unused bands
+-- above and below the grid even though the roster itself starts at grid.y.
+if selectLayout.viewport.y1 == 0 and selectLayout.viewport.y2 == nil then
+	local visibleRows = math.min(selectViewportRows, totalGridRows)
+	local groupGaps = 0
+	for _, universe in ipairs(selectUniverses) do
+		if universe.firstRow > 1 and universe.firstRow <= visibleRows then
+			groupGaps = groupGaps + 1
+		end
 	end
-	local cell = cursor.selY * cols + cursor.selX + 1
-	if cell > gridCount then
-		cell = gridCount
-		cursor.selY = math.floor((cell - 1) / cols)
-		cursor.selX = (cell - 1) % cols
-	end
-	local entry = main.t_selGrid[cell]
-	return type(entry) == 'table' and type(entry.chars) == 'table'
+	local cellHeight = tonumber(motif.select_info.cell.size[2]) or 49
+	local contentHeight = visibleRows * cellHeight
+		+ math.max(0, visibleRows - 1) * selectMinCellGap
+		+ groupGaps * selectGroupGap
+	selectWindow.y1 = math.max(0, math.min(motif.info.localcoord[2] - 1, selectLayout.grid.y))
+	selectWindow.y2 = math.min(motif.info.localcoord[2], selectWindow.y1 + contentHeight)
 end
 
 local selectScrollCurrentOffset = 0
+
 local function f_selectScrollTargetOffset()
-	local first = start.t_grid and start.t_grid[1] and start.t_grid[1][1]
-	local anchor = start.t_grid and start.t_grid[selectScrollRow + 1] and start.t_grid[selectScrollRow + 1][1]
+	local first = start.t_grid[1] and start.t_grid[1][1]
+	local anchor = start.t_grid[selectScrollRow + 1] and start.t_grid[selectScrollRow + 1][1]
 	if first == nil or anchor == nil then return 0 end
-	local firstY = tonumber(first.y)
-	local anchorY = tonumber(anchor.y)
-	if firstY == nil or anchorY == nil then return 0 end
-	return anchorY - firstY
+	return anchor.y - first.y
 end
 
 local function f_selectScrollOffset()
@@ -266,8 +88,7 @@ local function f_updateSmoothSelectScroll()
 		selectScrollCurrentOffset = target
 		return false
 	end
-	-- Slower exponential easing spreads each row movement over more frames,
-	-- avoiding the near-instant snap that can look like stepped scrolling.
+	-- Keep the same 0.10 easing that defines the Editor repository's Ponto Zero.
 	selectScrollCurrentOffset = selectScrollCurrentOffset + difference * 0.10
 	return true
 end
@@ -1013,11 +834,7 @@ function start.f_animGet(ref, side, member, params, velParams, loop, srcAnim)
 			local a = animGetPreloadedCharData(ref, anim, v[2], loop)
 			if a then
 				local charData = start.f_getCharData(ref)
-				local charInfo = start.f_getCharData(ref)
-				-- Keep the large player-face preview proportional to the compact roster panel.
-				-- The character sprite itself is drawn separately and keeps its normal scale.
-				local portraitFit = 1.0
-				local xscale = portraitFit * charInfo.portraitscale * motif.info.localcoord[1] / charInfo.localcoord
+				local xscale = start.f_getCharData(ref).portraitscale * motif.info.localcoord[1] / start.f_getCharData(ref).localcoord
 				local yscale = xscale
 				if v[2] == -1 then
 					xscale = xscale * (charData.cns_scale[1] or 1)
@@ -1247,12 +1064,8 @@ function start.f_drawPortraits(t_portraits, side, t, subname, last, iconDone)
 			end
 		end
 	end
-	-- The roster uses one large portrait in the right-hand preview panel.
-	-- The old perspective face2 layer belongs to the original full-screen layout
-	-- and spills into the roster viewport, so keep it disabled on character select.
-	if t ~= motif.select_info then
-		drawPortraitLayer(t_portraits, side, t, 'face2', last, 'face2_data')
-	end
+	-- face2 layer (if present)
+	drawPortraitLayer(t_portraits, side, t, 'face2', last, 'face2_data')
 	-- primary face layer
 	drawPortraitLayer(t_portraits, side, t, subname, last, 'face_data')
 	-- draw order icons (unchanged, still using main face params)
@@ -1521,13 +1334,9 @@ function start.f_drawCursor(pn, x, y, param, done)
 	local cellData = start.t_grid[y + 1] and start.t_grid[y + 1][x + 1]
 	local baseX, baseY
 	if cellData then
-		-- Use the same geometry function as rendering; cached grid x/y may be absent
-		-- in legacy entries created by the original select-grid builder.
-		local offsetX, offsetY = rosterGeometry.cellPosition(x + 1, y + 1, selectSlotSize,
-			selectSlotSpacing, selectRowsPerUniverse, selectGroupGap)
-		local universeX, universeY = f_universeOffset(y + 1)
-		baseX = selectGridOriginX + (tonumber(offsetX) or 0) + universeX
-		baseY = selectGridOriginY + (tonumber(offsetY) or 0) + universeY - f_selectScrollOffset()
+		-- cellData already includes all spacing and offsets
+		baseX = motif.select_info.pos[1] + cellData.x
+		baseY = motif.select_info.pos[2] + cellData.y - f_selectScrollOffset()
 	end
 	-- initialization or snap: set cursor directly
 	if not cd.init or done or cd.snap then
@@ -1578,15 +1387,7 @@ function start.f_drawCursor(pn, x, y, param, done)
 	local facing = getCellFacing(params.facing, cx, cy)
 	animSetFacing(a, facing)
 	local scale = getCellTransform(cx, cy, "scale", params.scale)
-	-- Scale the selection frame with the roster cells so the clickable/selected
-	-- area visually matches the portrait, instead of leaving a tiny marker.
-	animSetScale(a, scale[1] * selectCursorScale, scale[2] * selectCursorScale)
-	local cursorX, cursorY = cd.currentPos[1], cd.currentPos[2]
-	animSetWindow(a,
-		math.max(selectWindow.x1, cursorX - 2),
-		math.max(selectWindow.y1, cursorY - 2),
-		math.min(selectWindow.x2, cursorX + selectSlotSize + 2),
-		math.min(selectWindow.y2, cursorY + selectSlotSize + 2))
+	animSetScale(a, scale[1], scale[2])
 	animSetXShear(a, getCellTransform(cx, cy, "xshear", params.xshear))
 	animSetAngle(a, getCellTransform(cx, cy, "angle", params.angle))
 	animSetXAngle(a, getCellTransform(cx, cy, "xangle", params.xangle))
@@ -1828,9 +1629,6 @@ function start.f_slotSelected(cell, side, cmd, player, x, y, mouseClick)
 		return false, false
 	end
 	local grid = main.t_selGrid[cell]
-	if type(grid) ~= 'table' or type(grid.chars) ~= 'table' then
-		return false, false
-	end
 	if #grid.chars > 0 then
 		local original_slot = grid.slot
 		local selected = false
@@ -1863,59 +1661,35 @@ function start.f_slotSelected(cell, side, cmd, player, x, y, mouseClick)
 			return selected, (grid.slot ~= original_slot)
 		end
 	end
-	-- Empty or out-of-range visual cells may exist when the editor layout
-	-- contains more positions than select.def. They remain navigable, but
-	-- must not be confirmed as character selections.
-	local rowData = start.t_grid[y + 1]
-	local cellData = rowData and rowData[x + 1]
-	if type(cellData) ~= 'table' or cellData.char_ref == nil then
-		return false, false
-	end
 	-- returns true on pressed key if current slot is not blocked by TeamDuplicates feature
 	local keyPressed = cmd ~= nil and main.f_btnPalNo(cmd) > 0
-	local reserved = t_reservedChars[side] and t_reservedChars[side][cellData.char_ref]
-	local currentRow = start.t_grid[start.c[player].selY + 1]
-	local currentCell = currentRow and currentRow[start.c[player].selX + 1]
-	return (keyPressed or mouseClick == true)
-		and (not reserved or (currentCell ~= nil and currentCell.char == 'randomselect')), false
+	return (keyPressed or mouseClick == true) and (not t_reservedChars[side][start.t_grid[y + 1][x + 1].char_ref] or start.t_grid[start.c[player].selY + 1][start.c[player].selX + 1].char == 'randomselect'), false
 end
 
--- generate start.t_grid table, assign row and cell to main.t_selChars
-local cnt = motif.select_info.columns + 1
-local row = 1
-local col = 0
-start.t_grid = {[row] = {}}
-for i = 1, motif.select_info.rows * motif.select_info.columns do
-	if i == cnt then
-		row = row + 1
-		cnt = cnt + motif.select_info.columns
-		start.t_grid[row] = {}
-	end
-	col = #start.t_grid[row] + 1
-	-- Centralized geometry: each universe starts after the preceding
-	-- five-row block, and every slot uses the same fixed pitch.
-	local cellX, cellY = rosterGeometry.cellPosition(col, row, selectSlotSize, selectSlotSpacing,
-		selectRowsPerUniverse, selectGroupGap)
-	local universeX, universeY = f_universeOffset(row)
-	cellX, cellY = cellX + universeX, cellY + universeY
-	start.t_grid[row][col] = {
-		x = cellX,
-		y = cellY
-	}
-	if start.f_selGrid(i).char ~= nil then
-		start.t_grid[row][col].char = start.f_selGrid(i).char
-		start.t_grid[row][col].char_ref = start.f_selGrid(i).char_ref
-		start.t_grid[row][col].hidden = start.f_selGrid(i).hidden
-		for j = 1, #main.t_selGrid[i].chars do
-			start.f_selGrid(i, j).row = row
-			start.f_selGrid(i, j).col = col
+-- Generate the selectable grid through the roster module.
+-- Coordinates retain the previous screenpack-based geometry exactly.
+start.t_grid = rosterSystem.buildGrid({
+	columns = motif.select_info.columns,
+	rows = motif.select_info.rows,
+	cellSize = motif.select_info.cell.size,
+	minimumCellGap = selectMinCellGap,
+	universeGap = selectGroupGap,
+	universes = selectUniverses,
+	getSpacing = getCellSpacing,
+	getOffset = getCellOffset,
+	getEntry = function(index)
+		return start.f_selGrid(index)
+	end,
+	getSkip = getCellSkip,
+	setEntryPosition = function(index, entry, row, col)
+		if entry.char ~= nil then
+			for j = 1, #main.t_selGrid[index].chars do
+				start.f_selGrid(index, j).row = row
+				start.f_selGrid(index, j).col = col
+			end
 		end
-	end
-	local overrideSkip = getCellSkip(col - 1, row - 1)
-	if start.f_selGrid(i).skip == 1 or overrideSkip then
-		start.t_grid[row][col].skip = 1
-	end
-end
+	end,
+})
 if gameOption('Debug.DumpLuaTables') then main.f_printTable(start.t_grid, 'debug/t_grid.txt') end
 
 local function updateCommon(common, add)
@@ -2817,65 +2591,46 @@ function start.f_updateDrawList()
 	local drawList = {}
 	local scrollOffset = f_selectScrollOffset()
 
+	-- Draw every row through the viewport clip so outgoing and incoming rows
+	-- remain visible during the smooth transition between scroll positions.
 	for row = 1, motif.select_info.rows do
 		for col = 1, motif.select_info.columns do
 			local cellIndex = (row - 1) * motif.select_info.columns + col
-			local t = start.t_grid[row] and start.t_grid[row][col] or {}
+			local t = start.t_grid[row][col]
 			local c = col - 1
 			local r = row - 1
-			-- Recalculate coordinates at draw time instead of trusting cached grid
-			-- entries, which may have been created before roster.lua was loaded.
-			local cellOffsetX, cellOffsetY = rosterGeometry.cellPosition(col, row, selectSlotSize,
-				selectSlotSpacing, selectRowsPerUniverse, selectGroupGap)
-			local universeX, universeY = f_universeOffset(row)
-			local cellX = selectGridOriginX + (tonumber(cellOffsetX) or 0) + universeX
-			local cellY = selectGridOriginY + (tonumber(cellOffsetY) or 0) + universeY
-			local rowTop = cellY - scrollOffset
-			local rowVisible = rowTop + selectSlotSize > selectWindow.y1 and rowTop < selectWindow.y2
 
-			if rowVisible and t.skip ~= 1 then
+			if t.skip ~= 1 then
 				local charData = start.f_selGrid(cellIndex)
 				local function getTransforms(base)
-					-- The roster is a flat, compact grid. Ignore per-cell 3D/shear overrides
-					-- that were designed for the original full-screen character select.
 					return {
 						facing = getCellFacing(base.facing, c, r),
-						scale = base.scale,
-						xshear = 0,
-						angle = 0,
-						xangle = 0,
-						yangle = 0,
-						projection = "orthographic",
-						focallength = base.focallength
+						scale = getCellTransform(c, r, "scale", base.scale),
+						xshear = getCellTransform(c, r, "xshear", base.xshear),
+						angle = getCellTransform(c, r, "angle", base.angle),
+						xangle = getCellTransform(c, r, "xangle", base.xangle),
+						yangle = getCellTransform(c, r, "yangle", base.yangle),
+						projection = getCellTransform(c, r, "projection", base.projection),
+						focallength = getCellTransform(c, r, "focallength", base.focallength)
 					}
 				end
 
 				if (charData and charData.char ~= nil and (charData.hidden == 0 or charData.hidden == 3)) or motif.select_info.showemptyboxes then
 					local item = getTransforms(motif.select_info.cell.bg)
 					item.anim = motif.select_info.cell.bg.AnimData
-					item.x = cellX
-					item.y = cellY - scrollOffset
-					-- The screenpack background animation is shared by all cells, so
-					-- keep its clip at the viewport level. Its scale is reduced above
-					-- to fit inside the logical slot without mutating shared animation state.
-					local x1, y1, x2, y2 = rosterGeometry.clipRect(item.x, item.y, selectSlotSize, selectWindow)
-					if x2 > x1 and y2 > y1 then
-						animSetWindow(item.anim, selectWindow.x1, selectWindow.y1, selectWindow.x2, selectWindow.y2)
-						table.insert(drawList, item)
-					end
+					animSetWindow(item.anim, selectWindow.x1, selectWindow.y1, selectWindow.x2, selectWindow.y2)
+					item.x = motif.select_info.pos[1] + t.x
+					item.y = motif.select_info.pos[2] + t.y - scrollOffset
+					table.insert(drawList, item)
 				end
 
 				if charData and (charData.char == 'randomselect' or charData.hidden == 3) then
 					local item = getTransforms(motif.select_info.cell.random)
 					item.anim = motif.select_info.cell.random.AnimData
-					item.x = cellX + motif.select_info.portrait.offset[1]
-					item.y = cellY + motif.select_info.portrait.offset[2] - scrollOffset
-					local x1, y1, x2, y2 = rosterGeometry.clipRect(
-						cellX, cellY - scrollOffset, selectSlotSize, selectWindow)
-					if x2 > x1 and y2 > y1 then
-						animSetWindow(item.anim, selectWindow.x1, selectWindow.y1, selectWindow.x2, selectWindow.y2)
-						table.insert(drawList, item)
-					end
+					animSetWindow(item.anim, selectWindow.x1, selectWindow.y1, selectWindow.x2, selectWindow.y2)
+					item.x = motif.select_info.pos[1] + t.x + motif.select_info.portrait.offset[1]
+					item.y = motif.select_info.pos[2] + t.y + motif.select_info.portrait.offset[2] - scrollOffset
+					table.insert(drawList, item)
 				end
 
 				if charData and charData.char_ref ~= nil and charData.hidden == 0 and charData.char ~= 'randomselect' then
@@ -2887,18 +2642,9 @@ function start.f_updateDrawList()
 					end
 					local item = getTransforms(portrait)
 					item.anim = loadingPortrait and portrait.AnimData or charData.cell_data
-					local portraitCellX = cellX
-					local portraitCellY = cellY - scrollOffset
-					-- Clip each character sprite to its own cell, not merely to the whole roster panel.
-					-- This prevents large portraits from spilling over neighbouring slots.
-					if not loadingPortrait then
-						animSetWindow(item.anim, math.max(selectWindow.x1, portraitCellX), math.max(selectWindow.y1, portraitCellY),
-							math.min(selectWindow.x2, portraitCellX + selectSlotSize), math.min(selectWindow.y2, portraitCellY + selectSlotSize))
-					else
-						animSetWindow(item.anim, selectWindow.x1, selectWindow.y1, selectWindow.x2, selectWindow.y2)
-					end
-					item.x = portraitCellX
-					item.y = portraitCellY
+					animSetWindow(item.anim, selectWindow.x1, selectWindow.y1, selectWindow.x2, selectWindow.y2)
+					item.x = motif.select_info.pos[1] + t.x
+					item.y = motif.select_info.pos[2] + t.y - scrollOffset
 					if not loadingPortrait then
 						item.x = item.x + portrait.offset[1]
 						item.y = item.y + portrait.offset[2]
@@ -2925,13 +2671,10 @@ function start.f_updateDrawList()
 					if hasMultipleChars and hasPortraitAnim(motif.select_info.cell.slot) then
 						local icon = getTransforms(motif.select_info.cell.slot)
 						icon.anim = motif.select_info.cell.slot.AnimData
-						icon.x = cellX
-						icon.y = cellY - scrollOffset
-						local x1, y1, x2, y2 = rosterGeometry.clipRect(icon.x, icon.y, selectSlotSize, selectWindow)
-						if x2 > x1 and y2 > y1 then
-							animSetWindow(icon.anim, selectWindow.x1, selectWindow.y1, selectWindow.x2, selectWindow.y2)
-							table.insert(drawList, icon)
-						end
+						animSetWindow(icon.anim, selectWindow.x1, selectWindow.y1, selectWindow.x2, selectWindow.y2)
+						icon.x = motif.select_info.pos[1] + t.x
+						icon.y = motif.select_info.pos[2] + t.y - scrollOffset
+						table.insert(drawList, icon)
 					end
 				end
 			end
@@ -3208,16 +2951,6 @@ function start.f_selectScreen(demo)
 	if (not main.selectMenu[1] and not main.selectMenu[2]) or selScreenEnd then
 		return true
 	end
-	-- Create renderer objects only once the selection screen is active.
-	-- Reusing them avoids per-frame allocations and keeps initialization safe.
-	if selectPanelRect == nil then
-		selectPanelRect = rectNew()
-	end
-	for i = 1, selectUniverseCount do
-		if selectHeaderRects[i] == nil then
-			selectHeaderRects[i] = rectNew()
-		end
-	end
 	bgReset(motif.selectbgdef.BGDef)
 	fadeInInit(motif.select_info.fadein.FadeData)
 	local fadeOutStarted = false
@@ -3292,99 +3025,54 @@ function start.f_selectScreen(demo)
 
 	local staticDrawList = start.f_updateDrawList()
 	start.needUpdateDrawList = false
+	local selectPanelRect = rectNew()
 
 	while not selScreenEnd do
 		main.f_preloadTick(4)
 		refreshActiveFacePortraits()
 		counter = counter + 1
-		-- Mouse wheel scrolls the roster throughout character selection, including
-		-- while team-mode state is being finalized; palette selection remains excluded.
-		-- Read wheel input directly during character selection. Do not gate it
-		-- on pointer coordinates: some window/viewport configurations report
-		-- mouseInside=false even while the pointer is visibly over the roster.
-		-- This also avoids losing wheel events at the panel's clipped edges.
-		if not demo and not start.p[1].selEnd and not start.p[1].inPalMenu then
-			local _, wheelY = getMouseWheel()
-			if type(wheelY) == 'number' and wheelY ~= 0 then
-				start.f_setSelectScroll(selectScrollRow + (wheelY < 0 and 1 or -1))
-			end
-		end
-		local scrollAnimating = f_updateSmoothSelectScroll()
-		if scrollAnimating then
+		-- Animate toward the selected scroll row and redraw while the roster is moving.
+		if f_updateSmoothSelectScroll() then
 			start.needUpdateDrawList = true
 		end
-		-- Background can be restored to the original screenpack artwork or switched
-		-- to a plain dark canvas through roster-layout.lua.
-		if rosterLayout.backgroundMode == 'dark' then
-			local c = rosterLayout.backgroundClearColor or {12, 14, 18}
-			clearColor(c[1] or 12, c[2] or 14, c[3] or 18)
-		else
-			bgDraw(motif.selectbgdef.BGDef, 0)
-		end
-		-- Draw the roster as a separate overlay panel. Its viewport is fixed;
-		-- the complete character list is translated underneath it by mouse wheel.
-		if selectWindow.x2 > selectWindow.x1 and selectWindow.y2 > selectWindow.y1 then
-			rectSetWindow(selectPanelRect, selectWindow.x1, selectWindow.y1, selectWindow.x2, selectWindow.y2)
-			rectSetColor(selectPanelRect, selectPanelColor[1] or 10, selectPanelColor[2] or 13, selectPanelColor[3] or 20)
-			rectSetAlpha(selectPanelRect, selectPanelAlpha, 0)
-			rectUpdate(selectPanelRect)
-			rectDraw(selectPanelRect, 1)
-		end
-		-- Draw a small screen title and one compact heading for each universe.
-		-- Use the already-rendered player name text object for headings.
-		-- Some screenpacks configure the general title sprite in a way that
-		-- prevents dynamically replacing its text from being displayed.
-		local titleData = motif.select_info.p1.name.TextSpriteData
-		local universeCount = math.min(selectUniverseCount, math.ceil(motif.select_info.rows / selectRowsPerUniverse))
-		for universe = 1, universeCount do
-			local headingRow = (universe - 1) * selectRowsPerUniverse
-			local firstCellOfGroup = start.t_grid[headingRow + 1] and start.t_grid[headingRow + 1][1]
-			local universeX, universeY = f_universeOffset(headingRow + 1)
-			local headingY = selectGridOriginY + (firstCellOfGroup and firstCellOfGroup.y or (headingRow * selectCellPitchY
-				+ math.floor(headingRow / selectRowsPerUniverse) * selectGroupGap)) - selectHeaderHeight - f_selectScrollOffset()
-			-- Headers scroll with their universe and are only drawn inside the viewport.
-			if headingY + selectHeaderHeight > selectWindow.y1 and headingY < selectWindow.y2 then
-				local headerRect = selectHeaderRects[universe]
-				local headerTop = math.max(selectWindow.y1, headingY + 3)
-				local headerBottom = math.min(selectWindow.y2, headingY + selectHeaderHeight - 3)
-				local headerLeft = math.max(selectWindow.x1, selectGridOriginX + universeX)
-				local headerRight = math.min(selectWindow.x2, selectGridOriginX + universeX + motif.select_info.columns * selectCellPitchY - selectSlotSpacing)
-				-- A partly clipped heading can produce an inverted rectangle at the
-				-- viewport edge. Only send valid rectangles to the renderer.
-				if headerRect and headerRight > headerLeft and headerBottom > headerTop then
-					rectSetWindow(headerRect, headerLeft, headerTop, headerRight, headerBottom)
-					rectSetColor(headerRect, 32, 43, 62)
-					rectSetAlpha(headerRect, 185, 0)
-					rectUpdate(headerRect)
-					rectDraw(headerRect, 1)
-				end
-				if headingY >= selectWindow.y1 and headingY + selectHeaderHeight <= selectWindow.y2 then
-					textImgReset(titleData)
-					local groupName = rosterLayout.universeGroups and rosterLayout.universeGroups[universe] and rosterLayout.universeGroups[universe].name or ('UNIVERSO ' .. universe)
-					textImgSetText(titleData, groupName)
-					textImgSetColor(titleData, 255, 255, 255)
-					textImgSetPos(titleData, selectGridOriginX + universeX + 8, headingY + selectHeaderHeight / 2)
-					textImgSetAlign(titleData, -1)
-					textImgSetScale(titleData, 0.30 * selectHeaderScale / 0.55, 0.30 * selectHeaderScale / 0.55)
-					textImgDraw(titleData)
-				end
+		-- Mouse wheel scrolls the roster throughout character selection.
+		-- Do not gate wheel events on mouseInside or pointer coordinates: some
+		-- window/viewport combinations report false at the clipped panel edges,
+		-- making scrolling appear intermittent or usable only near one edge.
+		if selectLayout.input.wheel and not demo and start.p[1].teamEnd and not start.p[1].selEnd and not start.p[1].inPalMenu then
+			local _, wheelY = getMouseWheel()
+			if wheelY ~= 0 then
+				local direction = wheelY < 0 and 1 or -1
+				if selectLayout.input.wheelDirection == 'reverse' then direction = -direction end
+				start.f_setSelectScroll(selectScrollRow + direction * selectLayout.input.wheelStep)
 			end
 		end
-		-- Restore the game-mode title text for subsequent screen transitions.
-		textImgReset(titleData)
-		local selectTitleText = motif.select_info.title.text[gameMode()]
-		if main.teamarcade then
-			selectTitleText = motif.select_info.title.text.teamarcade
-		end
-		if selectTitleText ~= nil then
-			textImgSetText(titleData, selectTitleText)
-		end
-		-- draw portraits
+		-- draw clearcolor
+		clearColor(motif.selectbgdef.bgclearcolor[1], motif.selectbgdef.bgclearcolor[2], motif.selectbgdef.bgclearcolor[3])
+		-- draw layerno = 0 backgrounds
+		bgDraw(motif.selectbgdef.BGDef, 0)
+		-- Draw the screenpack's selected-character portraits first. The roster panel
+		-- must be composited afterwards so those legacy portraits/names cannot cover
+		-- the independent slot window.
 		for side = 1, 2 do
 			if #start.p[side].t_selTemp > 0 then
 				start.f_drawPortraits(start.p[side].t_selTemp, side, motif.select_info, 'face', true)
 			end
 		end
+		-- Draw the roster as a translucent, independent window above legacy
+		-- screenpack portraits and below the roster slots/cell art.
+		local panel = selectLayout.presentation.panel
+		if panel.source == 'solid' then
+			local color = panel.color or {10, 13, 20}
+			local panelRect = selectPanelRect
+			rectSetWindow(panelRect, selectWindow.x1, selectWindow.y1, selectWindow.x2, selectWindow.y2)
+			rectSetColor(panelRect, color[1] or 10, color[2] or 13, color[3] or 20)
+			rectSetAlpha(panelRect, panel.alpha or 210, 0)
+			rectUpdate(panelRect)
+			rectDraw(panelRect, 1)
+		end
+		-- Keep the screen title visible above the independent panel.
+		textImgDraw(motif.select_info.title.TextSpriteData)
 		-- draw cell art
 		if start.needUpdateDrawList then
 			staticDrawList = start.f_updateDrawList()
@@ -3596,19 +3284,7 @@ function start.f_selectScreen(demo)
 						else
 							name = start.f_getName(start.p[side].t_selTemp[i].ref, side)
 						end
-						local nameText = motif.select_info['p' .. side].name.TextSpriteData
-						textImgReset(nameText)
-						-- Set the live text sprite position; changing motif.name.offset
-						-- after initialization alone does not move its TextSpriteData.
-						if side == 1 then
-							local nx, ny = layoutValue('nameX', nil), layoutValue('nameY', nil)
-							local nw, nh = layoutValue('nameW', nil), layoutValue('nameH', nil)
-							if nx and ny then
-								textImgSetPos(nameText, nx + (nw or 0) / 2, ny + (nh or 0) * 0.75)
-							textImgSetAlign(nameText, 0)
-							textImgSetColor(nameText, 255, 255, 255)
-							end
-						end
+						textImgReset(motif.select_info['p' .. side].name.TextSpriteData)
 						textImgAddPos(
 							motif.select_info['p' .. side].name.TextSpriteData,
 							(i - 1) * motif.select_info['p' .. side].name.spacing[1],
@@ -4335,45 +4011,25 @@ function start.f_selectMenu(side, cmd, player, member, selectState, demo)
 					start.p[side].t_cursor[member] = nil
 				end
 			end
-			-- Repair out-of-range coordinates before movement and selection.
-			f_normalizeSelectCell(player)
 			-- calculate current position
 			if not demo then
 				start.c[player].selX, start.c[player].selY = start.f_cellMovement(start.c[player].selX, start.c[player].selY, cmd, side, start.f_getCursorData(player).cursor.move.snd)
-				f_normalizeSelectCell(player)
 				f_ensureSelectCursorVisible(start.c[player].selY)
 			end
 			-- Mouse controls player 1 and follows the exact grid geometry used by the renderer.
-			if not demo and side == 1 and not start.p[side].inPalMenu then
+			if selectLayout.input.mouse and not demo and side == 1 and not start.p[side].inPalMenu then
 				local mx, my, mouseInside = main.f_mouseLocalPosition()
-				local scrollOffset = tonumber(f_selectScrollOffset()) or 0
-				-- getMouseNormalized() returns nil coordinates whenever the pointer
-				-- is outside the game window. Do not compare or add to nil values.
-				if type(mx) == 'number' and type(my) == 'number' then
-					mouseInside = mouseInside
-						and mx >= selectWindow.x1 and mx <= selectWindow.x2
-						and my >= selectWindow.y1 and my <= selectWindow.y2
-					my = my + scrollOffset
-				else
-					mouseInside = false
-				end
+				local scrollOffset = f_selectScrollOffset()
+				mouseInside = mouseInside and mx >= selectWindow.x1 and mx <= selectWindow.x2 and my >= selectWindow.y1 and my <= selectWindow.y2
+				my = my + scrollOffset
 				for row = selectScrollRow + 1, math.min(motif.select_info.rows, selectScrollRow + selectViewportRows) do
 					for col = 1, motif.select_info.columns do
 						local cell = start.t_grid[row] and start.t_grid[row][col]
-						local cellOffsetX, cellOffsetY = rosterGeometry.cellPosition(col, row, selectSlotSize,
-							selectSlotSpacing, selectRowsPerUniverse, selectGroupGap)
-						local universeX, universeY = f_universeOffset(row)
-						local cellX = (tonumber(cellOffsetX) or 0) + universeX
-						local cellY = (tonumber(cellOffsetY) or 0) + universeY
-						if mouseInside and cell
-							and (cell.char ~= nil or motif.select_info.moveoveremptyboxes)
-							and cell.skip ~= 1 and cell.hidden ~= 1 and cell.hidden ~= 2 then
-							local x1 = selectGridOriginX + cellX
-							local y1 = selectGridOriginY + cellY
-							local cellW = tonumber(motif.select_info.cell.size[1]) or selectSlotSize
-							local cellH = tonumber(motif.select_info.cell.size[2]) or selectSlotSize
-							if mx >= x1 and mx <= x1 + cellW
-								and my >= y1 and my <= y1 + cellH then
+						if mouseInside and cell and (cell.char ~= nil or motif.select_info.moveoveremptyboxes) and cell.skip ~= 1 and cell.hidden ~= 1 and cell.hidden ~= 2 then
+							local x1 = motif.select_info.pos[1] + cell.x
+							local y1 = motif.select_info.pos[2] + cell.y
+							if mx >= x1 and mx <= x1 + motif.select_info.cell.size[1]
+								and my >= y1 and my <= y1 + motif.select_info.cell.size[2] then
 								start.c[player].selX, start.c[player].selY = col - 1, row - 1
 								mouseClick = getMousePressed("left")
 							end
@@ -4387,10 +4043,6 @@ function start.f_selectMenu(side, cmd, player, member, selectState, demo)
 			if start.p[side].mousePending == member and start.p[side].t_selTemp[member] ~= nil then
 				mouseClick = true
 				start.p[side].mousePending = nil
-			end
-			local cellValid = f_normalizeSelectCell(player)
-			if not cellValid then
-				return
 			end
 			start.c[player].cell = start.c[player].selX + motif.select_info.columns * start.c[player].selY
 			local demoAtTarget = demo and demo.step == #demo.path
