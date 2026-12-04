@@ -92,13 +92,73 @@ local selectRowsPerUniverse = math.max(1, math.floor(layoutValue('rowsPerUnivers
 local selectUniverseCount = math.max(1, math.floor(layoutValue('universes', math.ceil(motif.select_info.rows / selectRowsPerUniverse))))
 local configuredColumns = math.max(1, math.floor(layoutValue('columns', motif.select_info.columns)))
 local configuredRows = selectUniverseCount * selectRowsPerUniverse
--- Match the editor's exact column count. Keep only complete rows if the
--- select.def contains fewer slots than the requested layout.
-if type(main.t_selGrid) == 'table' and #main.t_selGrid > 0 then
-	local availableRows = math.floor(#main.t_selGrid / configuredColumns)
-	if availableRows > 0 then
-		motif.select_info.columns = configuredColumns
-		motif.select_info.rows = math.min(configuredRows, availableRows)
+
+-- Optional per-slot layout exported by editor-roster-layout.html.
+-- character is the 1-based position in select.def; col/row are local to
+-- the universe. Empty positions are represented by harmless empty cells.
+local customSlotLayout = false
+local slotGroups = type(rosterLayout.universeGroups) == 'table' and rosterLayout.universeGroups or {}
+local customMaxLocalRow = 0
+local customMaxColumn = configuredColumns
+for _, group in ipairs(slotGroups) do
+	if type(group) == 'table' and type(group.slotLayout) == 'table' then
+		customSlotLayout = true
+		for _, slot in ipairs(group.slotLayout) do
+			if type(slot) == 'table' then
+				local localRow = math.floor(tonumber(slot.row) or 0)
+				local col = math.floor(tonumber(slot.col) or 0)
+				if localRow > 0 and localRow <= 200 then customMaxLocalRow = math.max(customMaxLocalRow, localRow) end
+				if col > 0 and col <= 100 then customMaxColumn = math.max(customMaxColumn, col) end
+			end
+		end
+	end
+end
+
+if customSlotLayout and type(main.t_selGrid) == 'table' then
+	selectRowsPerUniverse = math.max(1, customMaxLocalRow, selectRowsPerUniverse)
+	configuredColumns = math.max(1, customMaxColumn)
+	configuredRows = selectUniverseCount * selectRowsPerUniverse
+	local sourceGrid = {}
+	for i, cell in ipairs(main.t_selGrid) do sourceGrid[i] = cell end
+	local arranged = {}
+	local arrangedCount = configuredRows * configuredColumns
+	for i = 1, arrangedCount do arranged[i] = {chars = {}, slot = 1} end
+	local usedSources, usedTargets = {}, {}
+	for universe, group in ipairs(slotGroups) do
+		if type(group) == 'table' and type(group.slotLayout) == 'table' then
+			for _, slot in ipairs(group.slotLayout) do
+				if type(slot) == 'table' then
+					local sourceIndex = math.floor(tonumber(slot.character) or 0)
+					local col = math.floor(tonumber(slot.col) or 0)
+					local localRow = math.floor(tonumber(slot.row) or 0)
+					local row = (universe - 1) * selectRowsPerUniverse + localRow
+					local targetIndex = (row - 1) * configuredColumns + col
+					if sourceIndex >= 1 and sourceIndex <= #sourceGrid
+						and col >= 1 and col <= configuredColumns
+						and localRow >= 1 and localRow <= selectRowsPerUniverse
+						and not usedSources[sourceIndex] and not usedTargets[targetIndex] then
+						arranged[targetIndex] = sourceGrid[sourceIndex]
+						usedSources[sourceIndex] = true
+						usedTargets[targetIndex] = true
+					end
+				end
+			end
+		end
+	end
+	-- Preserve the original table identity because other engine modules may
+	-- retain a reference to main.t_selGrid.
+	for i = #main.t_selGrid, 1, -1 do main.t_selGrid[i] = nil end
+	for i = 1, arrangedCount do main.t_selGrid[i] = arranged[i] end
+	motif.select_info.columns = configuredColumns
+	motif.select_info.rows = configuredRows
+else
+	-- Legacy layouts keep their original row-major select.def order.
+	if type(main.t_selGrid) == 'table' and #main.t_selGrid > 0 then
+		local availableRows = math.floor(#main.t_selGrid / configuredColumns)
+		if availableRows > 0 then
+			motif.select_info.columns = configuredColumns
+			motif.select_info.rows = math.min(configuredRows, availableRows)
+		end
 	end
 end
 local selectGridOriginY = selectGridTop + selectHeaderHeight
