@@ -3177,8 +3177,9 @@ function start.f_selectScreen(demo)
 		main.f_preloadTick(4)
 		refreshActiveFacePortraits()
 		counter = counter + 1
-		-- Mouse wheel scrolls the roster, except while the palette menu is active.
-		if not demo and start.p[1].teamEnd and not start.p[1].selEnd and not start.p[1].inPalMenu then
+		-- Mouse wheel scrolls the roster throughout character selection, including
+		-- while team-mode state is being finalized; palette selection remains excluded.
+		if not demo and not start.p[1].selEnd and not start.p[1].inPalMenu then
 			local mx, my, mouseInside = main.f_mouseLocalPosition()
 			local overRosterPanel = type(mx) == 'number' and type(my) == 'number' and mouseInside
 				and mx >= selectWindow.x1 and mx <= selectWindow.x2
