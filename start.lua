@@ -188,6 +188,14 @@ motif.select_info.cell.bg.scale = {selectSlotBgScale, selectSlotBgScale}
 motif.select_info.cell.random.scale = {selectSlotBgScale, selectSlotBgScale}
 local selectCellPitchY = selectSlotSize + selectSlotSpacing
 local selectGroupGap = selectHeaderHeight + selectUniverseGap
+
+-- Per-universe free offsets exported by the visual editor (screen pixels).
+local function f_universeOffset(row)
+	local universe = math.floor(math.max(0, (tonumber(row) or 1) - 1) / selectRowsPerUniverse) + 1
+	local group = slotGroups[universe]
+	if type(group) ~= 'table' then return 0, 0 end
+	return tonumber(group.x) or 0, tonumber(group.y) or 0
+end
 local selectViewportRows = math.max(1, math.min(
 	layoutValue('visibleRows', 10), motif.select_info.rows
 ))
@@ -1517,8 +1525,9 @@ function start.f_drawCursor(pn, x, y, param, done)
 		-- in legacy entries created by the original select-grid builder.
 		local offsetX, offsetY = rosterGeometry.cellPosition(x + 1, y + 1, selectSlotSize,
 			selectSlotSpacing, selectRowsPerUniverse, selectGroupGap)
-		baseX = selectGridOriginX + (tonumber(offsetX) or 0)
-		baseY = selectGridOriginY + (tonumber(offsetY) or 0) - f_selectScrollOffset()
+		local universeX, universeY = f_universeOffset(y + 1)
+		baseX = selectGridOriginX + (tonumber(offsetX) or 0) + universeX
+		baseY = selectGridOriginY + (tonumber(offsetY) or 0) + universeY - f_selectScrollOffset()
 	end
 	-- initialization or snap: set cursor directly
 	if not cd.init or done or cd.snap then
@@ -1887,6 +1896,8 @@ for i = 1, motif.select_info.rows * motif.select_info.columns do
 	-- five-row block, and every slot uses the same fixed pitch.
 	local cellX, cellY = rosterGeometry.cellPosition(col, row, selectSlotSize, selectSlotSpacing,
 		selectRowsPerUniverse, selectGroupGap)
+	local universeX, universeY = f_universeOffset(row)
+	cellX, cellY = cellX + universeX, cellY + universeY
 	start.t_grid[row][col] = {
 		x = cellX,
 		y = cellY
@@ -2816,8 +2827,9 @@ function start.f_updateDrawList()
 			-- entries, which may have been created before roster.lua was loaded.
 			local cellOffsetX, cellOffsetY = rosterGeometry.cellPosition(col, row, selectSlotSize,
 				selectSlotSpacing, selectRowsPerUniverse, selectGroupGap)
-			local cellX = selectGridOriginX + (tonumber(cellOffsetX) or 0)
-			local cellY = selectGridOriginY + (tonumber(cellOffsetY) or 0)
+			local universeX, universeY = f_universeOffset(row)
+			local cellX = selectGridOriginX + (tonumber(cellOffsetX) or 0) + universeX
+			local cellY = selectGridOriginY + (tonumber(cellOffsetY) or 0) + universeY
 			local rowTop = cellY - scrollOffset
 			local rowVisible = rowTop + selectSlotSize > selectWindow.y1 and rowTop < selectWindow.y2
 
@@ -3327,6 +3339,7 @@ function start.f_selectScreen(demo)
 		for universe = 1, universeCount do
 			local headingRow = (universe - 1) * selectRowsPerUniverse
 			local firstCellOfGroup = start.t_grid[headingRow + 1] and start.t_grid[headingRow + 1][1]
+			local universeX, universeY = f_universeOffset(headingRow + 1)
 			local headingY = selectGridOriginY + (firstCellOfGroup and firstCellOfGroup.y or (headingRow * selectCellPitchY
 				+ math.floor(headingRow / selectRowsPerUniverse) * selectGroupGap)) - selectHeaderHeight - f_selectScrollOffset()
 			-- Headers scroll with their universe and are only drawn inside the viewport.
@@ -3334,8 +3347,8 @@ function start.f_selectScreen(demo)
 				local headerRect = selectHeaderRects[universe]
 				local headerTop = math.max(selectWindow.y1, headingY + 3)
 				local headerBottom = math.min(selectWindow.y2, headingY + selectHeaderHeight - 3)
-				local headerLeft = math.max(selectWindow.x1, selectGridOriginX)
-				local headerRight = math.min(selectWindow.x2, selectGridOriginX + motif.select_info.columns * selectCellPitchY - selectSlotSpacing)
+				local headerLeft = math.max(selectWindow.x1, selectGridOriginX + universeX)
+				local headerRight = math.min(selectWindow.x2, selectGridOriginX + universeX + motif.select_info.columns * selectCellPitchY - selectSlotSpacing)
 				-- A partly clipped heading can produce an inverted rectangle at the
 				-- viewport edge. Only send valid rectangles to the renderer.
 				if headerRect and headerRight > headerLeft and headerBottom > headerTop then
@@ -3350,7 +3363,7 @@ function start.f_selectScreen(demo)
 					local groupName = rosterLayout.universeGroups and rosterLayout.universeGroups[universe] and rosterLayout.universeGroups[universe].name or ('UNIVERSO ' .. universe)
 					textImgSetText(titleData, groupName)
 					textImgSetColor(titleData, 255, 255, 255)
-					textImgSetPos(titleData, selectGridOriginX + 8, headingY + selectHeaderHeight / 2)
+					textImgSetPos(titleData, selectGridOriginX + universeX + 8, headingY + selectHeaderHeight / 2)
 					textImgSetAlign(titleData, -1)
 					textImgSetScale(titleData, 0.30 * selectHeaderScale / 0.55, 0.30 * selectHeaderScale / 0.55)
 					textImgDraw(titleData)
@@ -4349,8 +4362,9 @@ function start.f_selectMenu(side, cmd, player, member, selectState, demo)
 						local cell = start.t_grid[row] and start.t_grid[row][col]
 						local cellOffsetX, cellOffsetY = rosterGeometry.cellPosition(col, row, selectSlotSize,
 							selectSlotSpacing, selectRowsPerUniverse, selectGroupGap)
-						local cellX = tonumber(cellOffsetX) or 0
-						local cellY = tonumber(cellOffsetY) or 0
+						local universeX, universeY = f_universeOffset(row)
+						local cellX = (tonumber(cellOffsetX) or 0) + universeX
+						local cellY = (tonumber(cellOffsetY) or 0) + universeY
 						if mouseInside and cell
 							and (cell.char ~= nil or motif.select_info.moveoveremptyboxes)
 							and cell.skip ~= 1 and cell.hidden ~= 1 and cell.hidden ~= 2 then
