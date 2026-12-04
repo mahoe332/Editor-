@@ -2776,7 +2776,7 @@ function start.f_updateDrawList()
 					-- Clip each one to its own slot to stop neighbouring slots merging.
 					local x1, y1, x2, y2 = rosterGeometry.clipRect(item.x, item.y, selectSlotSize, selectWindow)
 					if x2 > x1 and y2 > y1 then
-						animSetWindow(item.anim, x1, y1, x2, y2)
+						animSetWindow(item.anim, selectWindow.x1, selectWindow.y1, selectWindow.x2, selectWindow.y2)
 						table.insert(drawList, item)
 					end
 				end
@@ -2789,7 +2789,7 @@ function start.f_updateDrawList()
 					local x1, y1, x2, y2 = rosterGeometry.clipRect(
 						selectGridOriginX + t.x, selectGridOriginY + t.y - scrollOffset, selectSlotSize, selectWindow)
 					if x2 > x1 and y2 > y1 then
-						animSetWindow(item.anim, x1, y1, x2, y2)
+						animSetWindow(item.anim, selectWindow.x1, selectWindow.y1, selectWindow.x2, selectWindow.y2)
 						table.insert(drawList, item)
 					end
 				end
@@ -2845,7 +2845,7 @@ function start.f_updateDrawList()
 						icon.y = selectGridOriginY + t.y - scrollOffset
 						local x1, y1, x2, y2 = rosterGeometry.clipRect(icon.x, icon.y, selectSlotSize, selectWindow)
 						if x2 > x1 and y2 > y1 then
-							animSetWindow(icon.anim, x1, y1, x2, y2)
+							animSetWindow(icon.anim, selectWindow.x1, selectWindow.y1, selectWindow.x2, selectWindow.y2)
 							table.insert(drawList, icon)
 						end
 					end
