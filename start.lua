@@ -1820,11 +1820,13 @@ for i = 1, motif.select_info.rows * motif.select_info.columns do
 		start.t_grid[row] = {}
 	end
 	col = #start.t_grid[row] + 1
+	-- Centralized geometry: each universe starts after the preceding
+	-- five-row block, and every slot uses the same fixed pitch.
+	local cellX, cellY = rosterGeometry.cellPosition(col, row, selectSlotSize, selectSlotSpacing,
+		selectRowsPerUniverse, selectGroupGap)
 	start.t_grid[row][col] = {
-		-- Centralized geometry: each universe starts after the preceding
-		-- five-row block, and every slot uses the same fixed pitch.
-		x, y = rosterGeometry.cellPosition(col, row, selectSlotSize, selectSlotSpacing,
-			selectRowsPerUniverse, selectGroupGap)
+		x = cellX,
+		y = cellY
 	}
 	if start.f_selGrid(i).char ~= nil then
 		start.t_grid[row][col].char = start.f_selGrid(i).char
