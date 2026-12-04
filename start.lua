@@ -1453,9 +1453,12 @@ function start.f_drawCursor(pn, x, y, param, done)
 	local cellData = start.t_grid[y + 1] and start.t_grid[y + 1][x + 1]
 	local baseX, baseY
 	if cellData then
-		-- cellData already includes all spacing and offsets
-		baseX = selectGridOriginX + cellData.x
-		baseY = selectGridOriginY + cellData.y - f_selectScrollOffset()
+		-- Use the same geometry function as rendering; cached grid x/y may be absent
+		-- in legacy entries created by the original select-grid builder.
+		local offsetX, offsetY = rosterGeometry.cellPosition(x + 1, y + 1, selectSlotSize,
+			selectSlotSpacing, selectRowsPerUniverse, selectGroupGap)
+		baseX = selectGridOriginX + (tonumber(offsetX) or 0)
+		baseY = selectGridOriginY + (tonumber(offsetY) or 0) - f_selectScrollOffset()
 	end
 	-- initialization or snap: set cursor directly
 	if not cd.init or done or cd.snap then
@@ -2778,8 +2781,8 @@ function start.f_updateDrawList()
 				if (charData and charData.char ~= nil and (charData.hidden == 0 or charData.hidden == 3)) or motif.select_info.showemptyboxes then
 					local item = getTransforms(motif.select_info.cell.bg)
 					item.anim = motif.select_info.cell.bg.AnimData
-					item.x = portraitCellX
-					item.y = portraitCellY - scrollOffset
+					item.x = cellX
+					item.y = cellY - scrollOffset
 					-- The screenpack background animation is shared by all cells, so
 					-- keep its clip at the viewport level. Its scale is reduced above
 					-- to fit inside the logical slot without mutating shared animation state.
@@ -2822,8 +2825,8 @@ function start.f_updateDrawList()
 					else
 						animSetWindow(item.anim, selectWindow.x1, selectWindow.y1, selectWindow.x2, selectWindow.y2)
 					end
-					item.x = cellX
-					item.y = cellY
+					item.x = portraitCellX
+					item.y = portraitCellY
 					if not loadingPortrait then
 						item.x = item.x + portrait.offset[1]
 						item.y = item.y + portrait.offset[2]
