@@ -115,7 +115,7 @@ for _, group in ipairs(slotGroups) do
 end
 
 if customSlotLayout and type(main.t_selGrid) == 'table' then
-	selectRowsPerUniverse = math.max(1, math.min(30, customMaxLocalRow, math.min(30, selectRowsPerUniverse)))
+	selectRowsPerUniverse = math.min(30, math.max(1, customMaxLocalRow, selectRowsPerUniverse))
 	configuredColumns = math.max(1, math.min(30, customMaxColumn))
 	configuredRows = selectUniverseCount * selectRowsPerUniverse
 	local sourceGrid = {}
