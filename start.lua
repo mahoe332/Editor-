@@ -107,8 +107,8 @@ for _, group in ipairs(slotGroups) do
 			if type(slot) == 'table' then
 				local localRow = math.floor(tonumber(slot.row) or 0)
 				local col = math.floor(tonumber(slot.col) or 0)
-				if localRow > 0 and localRow <= 200 then customMaxLocalRow = math.max(customMaxLocalRow, localRow) end
-				if col > 0 and col <= 100 then customMaxColumn = math.max(customMaxColumn, col) end
+				if localRow > 0 and localRow <= 30 then customMaxLocalRow = math.max(customMaxLocalRow, localRow) end
+				if col > 0 and col <= 30 then customMaxColumn = math.max(customMaxColumn, col) end
 			end
 		end
 	end
@@ -134,7 +134,7 @@ if customSlotLayout and type(main.t_selGrid) == 'table' then
 					local row = (universe - 1) * selectRowsPerUniverse + localRow
 					local targetIndex = (row - 1) * configuredColumns + col
 					if sourceIndex >= 1 and sourceIndex <= #sourceGrid
-						and col >= 1 and col <= configuredColumns
+						and col >= 1 and col <= configuredColumns and col <= 30
 						and localRow >= 1 and localRow <= selectRowsPerUniverse
 						and not usedSources[sourceIndex] and not usedTargets[targetIndex] then
 						arranged[targetIndex] = sourceGrid[sourceIndex]
