@@ -52,6 +52,32 @@ local function layoutValue(key, fallback)
 	if type(value) == 'number' then return value end
 	return fallback
 end
+
+-- Geometry helpers are kept in roster.lua so the editor and game use one
+-- consistent definition of a slot's position and clipping rectangle.
+local rosterGeometry = nil
+local rosterModuleOk, rosterModule = pcall(require, 'roster')
+if rosterModuleOk and type(rosterModule) == 'table' then
+	rosterGeometry = rosterModule
+elseif type(dofile) == 'function' then
+	rosterModuleOk, rosterModule = pcall(dofile, 'roster.lua')
+	if rosterModuleOk and type(rosterModule) == 'table' then
+		rosterGeometry = rosterModule
+	end
+end
+if rosterGeometry == nil then
+	print('[Roster] roster.lua not loaded; using internal geometry fallback.')
+	rosterGeometry = {
+		cellPosition = function(col, row, size, spacing, rowsPerGroup, groupGap)
+			return (col - 1) * (size + spacing),
+				(row - 1) * (size + spacing) + math.floor((row - 1) / rowsPerGroup) * groupGap
+		end,
+		clipRect = function(x, y, size, viewport)
+			return math.max(viewport.x1, x), math.max(viewport.y1, y),
+				math.min(viewport.x2, x + size), math.min(viewport.y2, y + size)
+		end,
+	}
+end
 local selectScrollRow = 0
 local selectPanelX = layoutValue('panelX', 0)
 local selectPanelY = layoutValue('panelY', 0)
@@ -2746,19 +2772,28 @@ function start.f_updateDrawList()
 				if (charData and charData.char ~= nil and (charData.hidden == 0 or charData.hidden == 3)) or motif.select_info.showemptyboxes then
 					local item = getTransforms(motif.select_info.cell.bg)
 					item.anim = motif.select_info.cell.bg.AnimData
-					animSetWindow(item.anim, selectWindow.x1, selectWindow.y1, selectWindow.x2, selectWindow.y2)
 					item.x = selectGridOriginX + t.x
 					item.y = selectGridOriginY + t.y - scrollOffset
-					table.insert(drawList, item)
+					-- Background sprites can be larger than their logical cell.
+					-- Clip each one to its own slot to stop neighbouring slots merging.
+					local x1, y1, x2, y2 = rosterGeometry.clipRect(item.x, item.y, selectSlotSize, selectWindow)
+					if x2 > x1 and y2 > y1 then
+						animSetWindow(item.anim, x1, y1, x2, y2)
+						table.insert(drawList, item)
+					end
 				end
 
 				if charData and (charData.char == 'randomselect' or charData.hidden == 3) then
 					local item = getTransforms(motif.select_info.cell.random)
 					item.anim = motif.select_info.cell.random.AnimData
-					animSetWindow(item.anim, selectWindow.x1, selectWindow.y1, selectWindow.x2, selectWindow.y2)
 					item.x = selectGridOriginX + t.x + motif.select_info.portrait.offset[1]
 					item.y = selectGridOriginY + t.y + motif.select_info.portrait.offset[2] - scrollOffset
-					table.insert(drawList, item)
+					local x1, y1, x2, y2 = rosterGeometry.clipRect(
+						selectGridOriginX + t.x, selectGridOriginY + t.y - scrollOffset, selectSlotSize, selectWindow)
+					if x2 > x1 and y2 > y1 then
+						animSetWindow(item.anim, x1, y1, x2, y2)
+						table.insert(drawList, item)
+					end
 				end
 
 				if charData and charData.char_ref ~= nil and charData.hidden == 0 and charData.char ~= 'randomselect' then
@@ -2808,10 +2843,13 @@ function start.f_updateDrawList()
 					if hasMultipleChars and hasPortraitAnim(motif.select_info.cell.slot) then
 						local icon = getTransforms(motif.select_info.cell.slot)
 						icon.anim = motif.select_info.cell.slot.AnimData
-						animSetWindow(icon.anim, selectWindow.x1, selectWindow.y1, selectWindow.x2, selectWindow.y2)
 						icon.x = selectGridOriginX + t.x
 						icon.y = selectGridOriginY + t.y - scrollOffset
-						table.insert(drawList, icon)
+						local x1, y1, x2, y2 = rosterGeometry.clipRect(icon.x, icon.y, selectSlotSize, selectWindow)
+						if x2 > x1 and y2 > y1 then
+							animSetWindow(icon.anim, x1, y1, x2, y2)
+							table.insert(drawList, icon)
+						end
 					end
 				end
 			end
