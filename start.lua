@@ -118,6 +118,30 @@ end
 
 start.rosterConfig = selectLayout
 start.rosterSystem = rosterSystem
+
+-- Apply the editor's independent right-side portrait placement to the
+-- existing screenpack portrait renderer. The roster itself remains confined
+-- to the left viewport; only the P1 preview is repositioned.
+selectLayout.presentation.portrait = {
+	x = 700,
+	y = 110,
+	scale = 0.85,
+}
+local function applyRosterPortraitLayout(portraitParams)
+	if type(portraitParams) ~= 'table' then return end
+	if type(portraitParams.pos) == 'table' then
+		portraitParams.pos[1] = selectLayout.presentation.portrait.x
+		portraitParams.pos[2] = selectLayout.presentation.portrait.y
+	end
+	if type(portraitParams.scale) == 'table' then
+		portraitParams.scale[1] = portraitParams.scale[1] * selectLayout.presentation.portrait.scale
+		portraitParams.scale[2] = portraitParams.scale[2] * selectLayout.presentation.portrait.scale
+	end
+end
+if motif.select_info.p1 ~= nil then
+	applyRosterPortraitLayout(motif.select_info.p1.face)
+	applyRosterPortraitLayout(motif.select_info.p1.face2)
+end
 local selectColumns = selectLayout.grid.columns
 local selectGroupGap = selectLayout.grid.universeGap
 local selectMinCellGap = selectLayout.grid.minimumCellGap
