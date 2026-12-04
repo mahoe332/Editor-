@@ -296,11 +296,21 @@ el("removeUniverse").onclick=()=>{if(S.groups.length<=1)return alert("É necess�
 el("universeUp").onclick=()=>{move(S.groups,selectedUniverse,selectedUniverse-1);move(S.slotMaps,selectedUniverse,selectedUniverse-1);selectedUniverse=Math.max(0,selectedUniverse-1);updateManagers()};
 el("universeDown").onclick=()=>{move(S.groups,selectedUniverse,selectedUniverse+1);move(S.slotMaps,selectedUniverse,selectedUniverse+1);selectedUniverse=Math.min(S.groups.length-1,selectedUniverse+1);updateManagers()};
 el("slotSelect").onchange=()=>{selectedSlot=+el("slotSelect").value;drawManagers()};
-el("addSlot").onclick=()=>{let a=S.slotMaps[selectedUniverse],cols=Math.max(1,+S.columns||7),ch=Math.max(0,...S.slotMaps.flatMap(g=>g.map(v=>+v.character||0)))+1;a.push({character:ch,col:a.length%cols+1,row:Math.floor(a.length/cols)+1});selectedSlot=a.length-1;updateManagers()};
+el("addSlot").onclick=()=>{let a=S.slotMaps[selectedUniverse],cols=Math.max(1,+S.columns||7),ch=Math.max(0,...S.slotMaps.flatMap(g=>g.map(v=>+v.character||0)))+1,col=1,row=1;while(a.some(v=>v.col===col&&v.row===row)){col++;if(col>cols){col=1;row++}}a.push({character:ch,col,row});selectedSlot=a.length-1;updateManagers()};
 el("removeSlot").onclick=()=>{let a=S.slotMaps[selectedUniverse];if(selectedSlot<0)return;a.splice(selectedSlot,1);selectedSlot=Math.min(selectedSlot,a.length-1);updateManagers()};
 el("slotUp").onclick=()=>{move(S.slotMaps[selectedUniverse],selectedSlot,selectedSlot-1);selectedSlot--;updateManagers()};
 el("slotDown").onclick=()=>{move(S.slotMaps[selectedUniverse],selectedSlot,selectedSlot+1);selectedSlot++;updateManagers()};
-["slotCharacter","slotCol","slotRow"].forEach((id,i)=>el(id).onchange=()=>{let v=S.slotMaps[selectedUniverse][selectedSlot];if(!v)return;v[["character","col","row"][i]]=Math.max(1,Math.floor(+el(id).value||1));updateManagers()});
+["slotCharacter","slotCol","slotRow"].forEach((id,i)=>el(id).onchange=()=>{
+ let v=S.slotMaps[selectedUniverse][selectedSlot];if(!v)return;
+ const key=["character","col","row"][i],next=Math.max(1,Math.floor(+el(id).value||1));
+ const conflict=S.slotMaps.some((group,ui)=>group.some((other,si)=>{
+  if(ui===selectedUniverse&&si===selectedSlot)return false;
+  if(key==="character")return +other.character===next;
+  return ui===selectedUniverse && (key==="col"?+other.col===next&&+other.row===v.row:+other.row===next&&+other.col===v.col);
+ }));
+ if(conflict){alert(key==="character"?"Este índice de personagem já está atribuído a outro slot.":"Já existe um slot nessa posição.");drawManagers();return}
+ v[key]=next;updateManagers();
+});
 const oldWrite=writeForm;writeForm=function(){initSlotMaps();oldWrite();drawManagers();renderLua()};
 el("universes").onchange=()=>{let n=Math.max(1,Math.min(30,Math.floor(+el("universes").value||1)));while(S.groups.length<n){S.groups.push("UNIVERSO "+(S.groups.length+1));S.slotMaps.push([])}S.groups=S.groups.slice(0,n);S.slotMaps=S.slotMaps.slice(0,n);selectedUniverse=Math.min(selectedUniverse,n-1);selectedSlot=0;updateManagers()};
 renderLua=function(){
@@ -337,5 +347,28 @@ const oldHandle=handleFile;handleFile=function(file){let reader=new FileReader()
 el("save").onclick=()=>{readForm();initSlotMaps();download("roster-layout-projeto.json",JSON.stringify(S,null,2))};
 el("export").onclick=()=>{readForm();initSlotMaps();renderLua();download("roster-layout.lua",el("output").value)};
 initSlotMaps();drawManagers();renderLua();
+
+/* Pré-visualização usa as posições reais dos slots individuais. */
+const uniformPreview=preview;
+preview=function(){
+ const panel=el("panel"),grid=el("grid"),headers=el("headers"),portrait=el("portrait"),name=el("name"),f=.5;
+ panel.style.left=S.panelX*f+"px";panel.style.top=S.panelY*f+"px";panel.style.width=S.panelW*f+"px";panel.style.height=S.panelH*f+"px";
+ panel.style.background=S.backgroundMode==="dark"?S.backgroundClearColor:S.panelColor;panel.style.opacity=String(Math.max(0,Math.min(255,S.panelAlpha))/255);
+ grid.style.left=S.gridLeft*f+"px";grid.style.top=(S.gridTop+S.headerHeight)*f+"px";grid.style.display="block";grid.style.width="1px";grid.style.height="1px";grid.style.gridTemplateColumns="";grid.style.gap="0";grid.innerHTML="";
+ headers.innerHTML="";
+ const cols=Math.max(1,+S.columns||7),rows=Math.max(1,+S.rowsPerUniverse||5),pitch=(S.slotSize+S.slotSpacing)*f;
+ (S.slotMaps||[]).forEach((group,ui)=>{
+  const heading=document.createElement("div");heading.className="group";heading.textContent=S.groups[ui]||("UNIVERSO "+(ui+1));
+  heading.style.left=(S.gridLeft*f)+"px";heading.style.top=((S.gridTop+ui*(rows*(S.slotSize+S.slotSpacing)+S.universeGap))*f)+"px";headers.appendChild(heading);
+  (group||[]).forEach((slot,si)=>{
+   const d=document.createElement("div");d.className="slot";d.textContent=String(slot.character);d.title="Personagem "+slot.character+" — coluna "+slot.col+", linha "+slot.row;
+   d.style.position="absolute";d.style.left=((slot.col-1)*pitch)+"px";d.style.top=((ui*rows+slot.row-1)*(S.slotSize+S.slotSpacing)*f+ui*S.universeGap*f)+"px";
+   d.style.width=S.slotSize*f+"px";d.style.height=S.slotSize*f+"px";grid.appendChild(d);
+  });
+ });
+ portrait.style.left=S.portraitX*f+"px";portrait.style.top=S.portraitY*f+"px";portrait.style.width=S.portraitW*f+"px";portrait.style.height=S.portraitH*f+"px";
+ name.style.left=S.nameX*f+"px";name.style.top=S.nameY*f+"px";name.style.width=S.nameW*f+"px";name.style.height=S.nameH*f+"px";
+ if(typeof addResizeHandle==="function")addResizeHandle(grid);
+};
 </script></body>
 </html>
