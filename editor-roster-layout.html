@@ -359,10 +359,10 @@ preview=function(){
  const cols=Math.max(1,+S.columns||7),rows=Math.max(1,+S.rowsPerUniverse||5),pitch=(S.slotSize+S.slotSpacing)*f;
  (S.slotMaps||[]).forEach((group,ui)=>{
   const heading=document.createElement("div");heading.className="group";heading.textContent=S.groups[ui]||("UNIVERSO "+(ui+1));
-  heading.style.left=(S.gridLeft*f)+"px";heading.style.top=((S.gridTop+ui*(rows*(S.slotSize+S.slotSpacing)+S.universeGap))*f)+"px";headers.appendChild(heading);
+  heading.style.left=(S.gridLeft*f)+"px";heading.style.top=((S.gridTop+ui*(rows*(S.slotSize+S.slotSpacing)+S.headerHeight+S.universeGap))*f)+"px";headers.appendChild(heading);
   (group||[]).forEach((slot,si)=>{
    const d=document.createElement("div");d.className="slot";d.textContent=String(slot.character);d.title="Personagem "+slot.character+" — coluna "+slot.col+", linha "+slot.row;
-   d.style.position="absolute";d.style.left=((slot.col-1)*pitch)+"px";d.style.top=((ui*rows+slot.row-1)*(S.slotSize+S.slotSpacing)*f+ui*S.universeGap*f)+"px";
+   d.style.position="absolute";d.style.left=((slot.col-1)*pitch)+"px";d.style.top=((ui*rows+slot.row-1)*(S.slotSize+S.slotSpacing)*f+ui*(S.headerHeight+S.universeGap)*f)+"px";
    d.style.width=S.slotSize*f+"px";d.style.height=S.slotSize*f+"px";grid.appendChild(d);
   });
  });
