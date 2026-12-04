@@ -3179,13 +3179,13 @@ function start.f_selectScreen(demo)
 		counter = counter + 1
 		-- Mouse wheel scrolls the roster throughout character selection, including
 		-- while team-mode state is being finalized; palette selection remains excluded.
+		-- Read wheel input directly during character selection. Do not gate it
+		-- on pointer coordinates: some window/viewport configurations report
+		-- mouseInside=false even while the pointer is visibly over the roster.
+		-- This also avoids losing wheel events at the panel's clipped edges.
 		if not demo and not start.p[1].selEnd and not start.p[1].inPalMenu then
-			local mx, my, mouseInside = main.f_mouseLocalPosition()
-			local overRosterPanel = type(mx) == 'number' and type(my) == 'number' and mouseInside
-				and mx >= selectWindow.x1 and mx <= selectWindow.x2
-				and my >= selectWindow.y1 and my <= selectWindow.y2
 			local _, wheelY = getMouseWheel()
-			if overRosterPanel and wheelY ~= 0 then
+			if type(wheelY) == 'number' and wheelY ~= 0 then
 				start.f_setSelectScroll(selectScrollRow + (wheelY < 0 and 1 or -1))
 			end
 		end
