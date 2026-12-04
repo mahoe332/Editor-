@@ -1765,9 +1765,21 @@ function start.f_slotSelected(cell, side, cmd, player, x, y, mouseClick)
 			return selected, (grid.slot ~= original_slot)
 		end
 	end
+	-- Empty or out-of-range visual cells may exist when the editor layout
+	-- contains more positions than select.def. They remain navigable, but
+	-- must not be confirmed as character selections.
+	local rowData = start.t_grid[y + 1]
+	local cellData = rowData and rowData[x + 1]
+	if type(cellData) ~= 'table' or cellData.char_ref == nil then
+		return false, false
+	end
 	-- returns true on pressed key if current slot is not blocked by TeamDuplicates feature
 	local keyPressed = cmd ~= nil and main.f_btnPalNo(cmd) > 0
-	return (keyPressed or mouseClick == true) and (not t_reservedChars[side][start.t_grid[y + 1][x + 1].char_ref] or start.t_grid[start.c[player].selY + 1][start.c[player].selX + 1].char == 'randomselect'), false
+	local reserved = t_reservedChars[side] and t_reservedChars[side][cellData.char_ref]
+	local currentRow = start.t_grid[start.c[player].selY + 1]
+	local currentCell = currentRow and currentRow[start.c[player].selX + 1]
+	return (keyPressed or mouseClick == true)
+		and (not reserved or (currentCell ~= nil and currentCell.char == 'randomselect')), false
 end
 
 -- generate start.t_grid table, assign row and cell to main.t_selChars
