@@ -309,7 +309,7 @@ el("slotDown").onclick=()=>swapSlotPositions(selectedSlot+1);
 el("swapSlots").onclick=()=>swapSlotPositions(+el("swapSlotSelect").value);
 ["slotCharacter","slotCol","slotRow"].forEach((id,i)=>el(id).onchange=()=>{
  let v=S.slotMaps[selectedUniverse][selectedSlot];if(!v)return;
- const key=["character","col","row"][i],next=Math.max(1,Math.floor(+el(id).value||1));
+ const key=["character","col","row"][i],limit=key==="character"?100000:30,next=Math.min(limit,Math.max(1,Math.floor(+el(id).value||1)));
  const conflict=S.slotMaps.some((group,ui)=>group.some((other,si)=>{
   if(ui===selectedUniverse&&si===selectedSlot)return false;
   if(key==="character")return +other.character===next;
