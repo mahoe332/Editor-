@@ -89,7 +89,7 @@ local selectHeaderHeight = layoutValue('headerHeight', 18)
 local selectUniverseGap = layoutValue('universeGap', 5)
 local selectHeaderScale = layoutValue('headerScale', 0.55)
 local selectRowsPerUniverse = math.max(1, math.floor(layoutValue('rowsPerUniverse', 5)))
-local selectUniverseCount = math.max(1, math.floor(layoutValue('universes', math.ceil(motif.select_info.rows / selectRowsPerUniverse))))
+local selectUniverseCount = math.max(1, math.min(30, math.floor(layoutValue('universes', math.ceil(motif.select_info.rows / selectRowsPerUniverse))))
 local configuredColumns = math.max(1, math.floor(layoutValue('columns', motif.select_info.columns)))
 local configuredRows = selectUniverseCount * selectRowsPerUniverse
 
@@ -115,8 +115,8 @@ for _, group in ipairs(slotGroups) do
 end
 
 if customSlotLayout and type(main.t_selGrid) == 'table' then
-	selectRowsPerUniverse = math.max(1, customMaxLocalRow, selectRowsPerUniverse)
-	configuredColumns = math.max(1, customMaxColumn)
+	selectRowsPerUniverse = math.max(1, math.min(30, customMaxLocalRow, math.min(30, selectRowsPerUniverse)))
+	configuredColumns = math.max(1, math.min(30, customMaxColumn))
 	configuredRows = selectUniverseCount * selectRowsPerUniverse
 	local sourceGrid = {}
 	for i, cell in ipairs(main.t_selGrid) do sourceGrid[i] = cell end
