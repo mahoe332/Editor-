@@ -137,23 +137,28 @@ motif.select_info.columns = selectColumns
 motif.select_info.pos[1] = selectLayout.grid.x
 motif.select_info.pos[2] = selectLayout.grid.y
 
--- When no custom viewport is supplied, fit the clipping window tightly to
--- the visible roster rows. The old full-screen viewport left unused bands
--- above and below the grid even though the roster itself starts at grid.y.
-if selectLayout.viewport.y1 == 0 and selectLayout.viewport.y2 == nil then
-	local visibleRows = math.min(selectViewportRows, totalGridRows)
-	local groupGaps = 0
-	for _, universe in ipairs(selectUniverses) do
-		if universe.firstRow > 1 and universe.firstRow <= visibleRows then
-			groupGaps = groupGaps + 1
-		end
-	end
-	local cellHeight = tonumber(motif.select_info.cell.size[2]) or 49
-	local contentHeight = visibleRows * cellHeight
-		+ math.max(0, visibleRows - 1) * selectMinCellGap
-		+ groupGaps * selectGroupGap
+-- The roster is a virtual canvas independent from the game screen.
+-- Its content keeps its own (unbounded) Y coordinates; only the viewport is
+-- fixed to the screen. Scrolling changes the canvas origin, never slot layout.
+local selectVirtualCanvas = {
+	x = selectLayout.grid.x,
+	y = selectLayout.grid.y,
+	width = selectWindow.x2 - selectWindow.x1,
+	height = math.huge,
+	contentRows = totalGridRows,
+}
+if selectLayout.viewport.y2 == nil then
 	selectWindow.y1 = math.max(0, math.min(motif.info.localcoord[2] - 1, selectLayout.grid.y))
-	selectWindow.y2 = math.min(motif.info.localcoord[2], selectWindow.y1 + contentHeight)
+	selectWindow.y2 = motif.info.localcoord[2]
+end
+selectVirtualCanvas.viewport = selectWindow
+
+local function f_virtualYToScreen(y, scrollOffset)
+	return selectVirtualCanvas.y + y - (scrollOffset or 0)
+end
+
+local function f_screenYToVirtual(y, scrollOffset)
+	return y - selectVirtualCanvas.y + (scrollOffset or 0)
 end
 
 local selectScrollCurrentOffset = 0
@@ -1424,7 +1429,7 @@ function start.f_drawCursor(pn, x, y, param, done)
 	if cellData then
 		-- cellData already includes all spacing and offsets
 		baseX = motif.select_info.pos[1] + cellData.x
-		baseY = motif.select_info.pos[2] + cellData.y - f_selectScrollOffset()
+		baseY = f_virtualYToScreen(cellData.y, f_selectScrollOffset())
 	end
 	-- initialization or snap: set cursor directly
 	if not cd.init or done or cd.snap then
@@ -2708,7 +2713,7 @@ function start.f_updateDrawList()
 					item.anim = motif.select_info.cell.bg.AnimData
 					animSetWindow(item.anim, selectWindow.x1, selectWindow.y1, selectWindow.x2, selectWindow.y2)
 					item.x = motif.select_info.pos[1] + t.x
-					item.y = motif.select_info.pos[2] + t.y - scrollOffset
+					item.y = f_virtualYToScreen(t.y, scrollOffset)
 					table.insert(drawList, item)
 				end
 
@@ -2717,7 +2722,7 @@ function start.f_updateDrawList()
 					item.anim = motif.select_info.cell.random.AnimData
 					animSetWindow(item.anim, selectWindow.x1, selectWindow.y1, selectWindow.x2, selectWindow.y2)
 					item.x = motif.select_info.pos[1] + t.x + motif.select_info.portrait.offset[1]
-					item.y = motif.select_info.pos[2] + t.y + motif.select_info.portrait.offset[2] - scrollOffset
+					item.y = f_virtualYToScreen(t.y + motif.select_info.portrait.offset[2], scrollOffset)
 					table.insert(drawList, item)
 				end
 
@@ -2761,7 +2766,7 @@ function start.f_updateDrawList()
 						icon.anim = motif.select_info.cell.slot.AnimData
 						animSetWindow(icon.anim, selectWindow.x1, selectWindow.y1, selectWindow.x2, selectWindow.y2)
 						icon.x = motif.select_info.pos[1] + t.x
-						icon.y = motif.select_info.pos[2] + t.y - scrollOffset
+						icon.y = f_virtualYToScreen(t.y, scrollOffset)
 						table.insert(drawList, icon)
 					end
 				end
@@ -4109,7 +4114,7 @@ function start.f_selectMenu(side, cmd, player, member, selectState, demo)
 				local mx, my, mouseInside = main.f_mouseLocalPosition()
 				local scrollOffset = f_selectScrollOffset()
 				mouseInside = mouseInside and mx >= selectWindow.x1 and mx <= selectWindow.x2 and my >= selectWindow.y1 and my <= selectWindow.y2
-				my = my + scrollOffset
+				my = f_screenYToVirtual(my, scrollOffset) + motif.select_info.pos[2]
 				for row = selectScrollRow + 1, math.min(motif.select_info.rows, selectScrollRow + selectViewportRows) do
 					for col = 1, motif.select_info.columns do
 						local cell = start.t_grid[row] and start.t_grid[row][col]
