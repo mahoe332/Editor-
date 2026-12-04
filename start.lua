@@ -2737,7 +2737,7 @@ function start.f_updateDrawList()
 					item.anim = loadingPortrait and portrait.AnimData or charData.cell_data
 					animSetWindow(item.anim, selectWindow.x1, selectWindow.y1, selectWindow.x2, selectWindow.y2)
 					item.x = motif.select_info.pos[1] + t.x
-					item.y = motif.select_info.pos[2] + t.y - scrollOffset
+					item.y = f_virtualYToScreen(t.y, scrollOffset)
 					if not loadingPortrait then
 						item.x = item.x + portrait.offset[1]
 						item.y = item.y + portrait.offset[2]
