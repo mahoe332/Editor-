@@ -4287,11 +4287,11 @@ function start.f_selectMenu(side, cmd, player, member, selectState, demo)
 				for row = selectScrollRow + 1, math.min(motif.select_info.rows, selectScrollRow + selectViewportRows) do
 					for col = 1, motif.select_info.columns do
 						local cell = start.t_grid[row] and start.t_grid[row][col]
-						-- Some screenpacks leave coordinates unset for hidden/empty cells.
-						-- Only hit-test cells with complete numeric geometry.
-						local cellX = cell and tonumber(cell.x)
-						local cellY = cell and tonumber(cell.y)
-						if mouseInside and cell and cellX and cellY
+						local cellOffsetX, cellOffsetY = rosterGeometry.cellPosition(col, row, selectSlotSize,
+							selectSlotSpacing, selectRowsPerUniverse, selectGroupGap)
+						local cellX = tonumber(cellOffsetX) or 0
+						local cellY = tonumber(cellOffsetY) or 0
+						if mouseInside and cell
 							and (cell.char ~= nil or motif.select_info.moveoveremptyboxes)
 							and cell.skip ~= 1 and cell.hidden ~= 1 and cell.hidden ~= 2 then
 							local x1 = selectGridOriginX + cellX
