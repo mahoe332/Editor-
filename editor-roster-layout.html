@@ -323,10 +323,10 @@ renderLua=function(){
  el("output").value=lua;
 };
 function parseSlotLayoutLua(t){
- const re=/name\\s*=\\s*(['"])(.*?)\\1\\s*,\\s*slots\\s*=\\s*\\d+\\s*,\\s*slotLayout\\s*=\\s*\\{([\\s\\S]*?)\\}\\s*\\}\\s*\\}/g;
+ const re=/name\s*=\s*(['"])(.*?)\1\s*,\s*slots\s*=\s*\d+\s*,\s*slotLayout\s*=\s*\{([\s\S]*?)\}\s*\}\s*\}/g;
  const maps=[],names=[];let m;
  while((m=re.exec(t))!==null){
-  names.push(m[2]);const a=[];const item=/character\\s*=\\s*(\\d+)\\s*,\\s*col\\s*=\\s*(\\d+)\\s*,\\s*row\\s*=\\s*(\\d+)/g;let v;
+  names.push(m[2]);const a=[];const item=/character\s*=\s*(\d+)\s*,\s*col\s*=\s*(\d+)\s*,\s*row\s*=\s*(\d+)/g;let v;
   while((v=item.exec(m[3]))!==null)a.push({character:+v[1],col:+v[2],row:+v[3]});
   maps.push(a);
  }
