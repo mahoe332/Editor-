@@ -8,6 +8,7 @@ Each entry in `universeGroups` can contain a `slotLayout` array:
 universeGroups = {
     {
         name = 'UNIVERSO 1',
+        x = 0, y = 0, -- deslocamento livre em relação à posição base
         slots = 2,
         slotLayout = {
             {character = 1, col = 1, row = 1},
@@ -24,7 +25,7 @@ universeGroups = {
 
 Character indices must be unique across all universes. Two slots in the same universe cannot occupy the same column and row. Empty positions are allowed. The editor supports up to 30 universes, 30 columns and 30 local rows per universe. Its slot controls can swap the visual positions of any two slots in the selected universe.
 
-Removing a slot from the editor removes it from the roster display; it does not delete or rewrite its entry in `select.def`. Reordering universes changes their visual order but does not change the character indices.
+Removing a slot from the editor removes it from the roster display; it does not delete or rewrite its entry in `select.def`. Reordering universes changes their visual order but does not change the character indices. Moving a universe changes only its `x`/`y` offset; the slots retain their positions relative to that universe.
 
 ## Runtime behaviour
 
