@@ -1821,12 +1821,10 @@ for i = 1, motif.select_info.rows * motif.select_info.columns do
 	end
 	col = #start.t_grid[row] + 1
 	start.t_grid[row][col] = {
-		-- Use a uniform horizontal and vertical pitch for every slot. The
-		-- original screenpack's per-cell spacing/offset overrides can shift or
-		-- skew early rows, making the first universes look different.
-		x = (col - 1) * (selectSlotSize + selectSlotSpacing),
-		y = (row - 1) * selectCellPitchY
-			+ math.floor((row - 1) / selectRowsPerUniverse) * selectGroupGap
+		-- Centralized geometry: each universe starts after the preceding
+		-- five-row block, and every slot uses the same fixed pitch.
+		x, y = rosterGeometry.cellPosition(col, row, selectSlotSize, selectSlotSpacing,
+			selectRowsPerUniverse, selectGroupGap)
 	}
 	if start.f_selGrid(i).char ~= nil then
 		start.t_grid[row][col].char = start.f_selGrid(i).char
