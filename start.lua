@@ -22,12 +22,100 @@ local timerSelect = 0
 local cursorActive = {}
 local cursorDone = {}
 
--- Character select presentation is configured by the standalone roster system.
--- The Ikemen core still owns character loading, validation and match transitions.
-local rosterSystem = require('external.script.roster')
-local selectLayout = rosterSystem.loadConfig()
--- Public extension points: custom roster modules can inspect the normalized config
--- and use the same grid builder without editing Ikemen's character-selection rules.
+-- Self-contained roster configuration. Keep this inside start.lua because
+-- this packaged mouse-edition runtime cannot reliably load external Lua modules.
+-- The original Ikemen selection code remains responsible for character loading,
+-- validation, cursor state and match transitions.
+local selectLayout = {
+	presentation = {
+		mode = 'screenpack',
+		background = {source = 'screenpack'},
+		panel = {source = 'solid', color = {10, 13, 20}, alpha = 255},
+		slots = {source = 'screenpack'},
+		portraits = {source = 'screenpack'},
+		cursors = {source = 'screenpack'},
+	},
+	grid = {
+		columns = 7,
+		visibleRows = 10,
+		x = 3,
+		y = 0,
+		universeGap = 18,
+		minimumCellGap = 5,
+	},
+	viewport = {x1 = 0, y1 = 0, x2 = nil, y2 = nil},
+	input = {
+		mouse = true,
+		keyboard = true,
+		wheel = true,
+		wheelDirection = 'normal',
+		wheelStep = 1,
+	},
+	universeGroups = {
+		{name = 'UNIVERSO 1', slots = 35},
+		{name = 'UNIVERSO 2', slots = 35},
+		{name = 'UNIVERSO 3', slots = 35},
+		{name = 'UNIVERSO 4', slots = 35},
+		{name = 'UNIVERSO 5', slots = 35},
+	},
+}
+local rosterSystem = {}
+
+function rosterSystem.buildUniverseRows(config)
+	local groups = {}
+	local row = 0
+	for index, definition in ipairs(config.universeGroups) do
+		local slots = math.max(1, math.floor(tonumber(definition.slots) or 35))
+		local rows = math.max(1, math.ceil(slots / config.grid.columns))
+		groups[index] = {
+			name = tostring(definition.name or ('UNIVERSO ' .. index)),
+			slots = slots,
+			firstRow = row + 1,
+			rows = rows,
+			lastRow = row + rows,
+		}
+		row = row + rows
+	end
+	return groups, row
+end
+
+function rosterSystem.buildGrid(options)
+	local grid = {}
+	for row = 1, options.rows do
+		grid[row] = {}
+		local completedGroups = 0
+		for _, universe in ipairs(options.universes) do
+			if row > universe.lastRow then
+				completedGroups = completedGroups + 1
+			end
+		end
+		for col = 1, options.columns do
+			local index = (row - 1) * options.columns + col
+			local spacing = options.getSpacing(col - 1, row - 1) or {0, 0}
+			local offset = options.getOffset(col - 1, row - 1) or {0, 0}
+			local cell = {
+				x = (col - 1) * (options.cellSize[1] + spacing[1])
+					+ (offset[1] or 0),
+				y = (row - 1) * (options.cellSize[2] + spacing[2])
+					+ completedGroups * options.universeGap + (offset[2] or 0),
+			}
+			local entry = options.getEntry(index)
+			if entry ~= nil then
+				if entry.char ~= nil then cell.char = entry.char end
+				if entry.char_ref ~= nil then cell.char_ref = entry.char_ref end
+				if entry.hidden ~= nil then cell.hidden = entry.hidden end
+				if entry.skip ~= nil then cell.skip = entry.skip end
+				options.setEntryPosition(index, entry, row, col)
+			end
+			if options.getSkip(col - 1, row - 1) then
+				cell.skip = 1
+			end
+			grid[row][col] = cell
+		end
+	end
+	return grid
+end
+
 start.rosterConfig = selectLayout
 start.rosterSystem = rosterSystem
 local selectColumns = selectLayout.grid.columns
