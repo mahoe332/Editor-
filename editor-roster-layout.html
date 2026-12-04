@@ -378,5 +378,48 @@ preview=function(){
  if(typeof addResizeHandle==="function")addResizeHandle(grid);
 };
 preview();
-</script></body>
+</script>
+<script>
+/* Universos como grupos arrastáveis: todos os slots acompanham o cabeçalho. */
+function preview(){
+ const panel=el("panel"),headers=el("headers"),grid=el("grid"),portrait=el("portrait"),name=el("name"),f=.5;
+ panel.style.left=S.panelX*f+"px";panel.style.top=S.panelY*f+"px";panel.style.width=S.panelW*f+"px";panel.style.height=S.panelH*f+"px";
+ panel.style.background=S.backgroundMode==="dark"?S.backgroundClearColor:S.panelColor;panel.style.opacity=String(Math.max(0,Math.min(255,S.panelAlpha))/255);
+ grid.innerHTML="";grid.style.display="none";headers.innerHTML="";headers.style.position="absolute";headers.style.inset="0";
+ const pitch=(S.slotSize+S.slotSpacing)*f,rows=Math.max(1,+S.rowsPerUniverse||5);
+ (S.slotMaps||[]).forEach((group,ui)=>{
+  const pos=(S.universePositions||[])[ui]||{x:0,y:0};
+  const baseX=(S.gridLeft+(+pos.x||0))*f;
+  const baseY=(S.gridTop+ui*(rows*(S.slotSize+S.slotSpacing)+S.headerHeight+S.universeGap)+(+pos.y||0))*f;
+  const wrap=document.createElement("div");wrap.className="universe-drag-group";wrap.dataset.universe=ui;
+  wrap.style.cssText="position:absolute;left:"+baseX+"px;top:"+baseY+"px;min-width:40px;min-height:20px;outline:1px dashed #8eb7ff;cursor:move;touch-action:none;";
+  const heading=document.createElement("div");heading.className="group";heading.textContent=S.groups[ui]||("UNIVERSO "+(ui+1));
+  heading.style.cssText="position:relative;left:0;top:0;padding:2px 4px;background:#26364d;color:#fff;display:inline-block";
+  wrap.appendChild(heading);
+  (group||[]).forEach(slot=>{
+   const d=document.createElement("div");d.className="slot";d.textContent=String(slot.character);
+   d.title="Personagem "+slot.character+" — coluna "+slot.col+", linha "+slot.row;
+   d.style.cssText="position:absolute;left:"+((slot.col-1)*pitch)+"px;top:"+(S.headerHeight*f+(slot.row-1)*pitch)+"px;width:"+(S.slotSize*f)+"px;height:"+(S.slotSize*f)+"px";
+   wrap.appendChild(d);
+  });
+  wrap.addEventListener("pointerdown",ev=>{
+   if(ev.button!==0)return;ev.preventDefault();ev.stopPropagation();wrap.setPointerCapture(ev.pointerId);
+   const sx=ev.clientX,sy=ev.clientY,ix=Number(pos.x)||0,iy=Number(pos.y)||0;
+   const move=e=>{wrap.style.left=(baseX+(e.clientX-sx))+"px";wrap.style.top=(baseY+(e.clientY-sy))+"px"};
+   const end=e=>{
+    wrap.removeEventListener("pointermove",move);wrap.removeEventListener("pointerup",end);
+    S.universePositions[ui]={x:Math.round(ix+(e.clientX-sx)/f),y:Math.round(iy+(e.clientY-sy)/f)};
+    if(ui===selectedUniverse){el("universeX").value=S.universePositions[ui].x;el("universeY").value=S.universePositions[ui].y}
+    renderLua();preview();
+   };
+   wrap.addEventListener("pointermove",move);wrap.addEventListener("pointerup",end);
+  });
+  headers.appendChild(wrap);
+ });
+ portrait.style.left=S.portraitX*f+"px";portrait.style.top=S.portraitY*f+"px";portrait.style.width=S.portraitW*f+"px";portrait.style.height=S.portraitH*f+"px";
+ name.style.left=S.nameX*f+"px";name.style.top=S.nameY*f+"px";name.style.width=S.nameW*f+"px";name.style.height=S.nameH*f+"px";
+}
+preview();
+</script>
+</body>
 </html>
