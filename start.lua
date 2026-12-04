@@ -2746,10 +2746,16 @@ function start.f_updateDrawList()
 	for row = 1, motif.select_info.rows do
 		for col = 1, motif.select_info.columns do
 			local cellIndex = (row - 1) * motif.select_info.columns + col
-			local t = start.t_grid[row][col]
+			local t = start.t_grid[row] and start.t_grid[row][col] or {}
 			local c = col - 1
 			local r = row - 1
-			local rowTop = selectGridOriginY + t.y - scrollOffset
+			-- Recalculate coordinates at draw time instead of trusting cached grid
+			-- entries, which may have been created before roster.lua was loaded.
+			local cellOffsetX, cellOffsetY = rosterGeometry.cellPosition(col, row, selectSlotSize,
+				selectSlotSpacing, selectRowsPerUniverse, selectGroupGap)
+			local cellX = selectGridOriginX + (tonumber(cellOffsetX) or 0)
+			local cellY = selectGridOriginY + (tonumber(cellOffsetY) or 0)
+			local rowTop = cellY - scrollOffset
 			local rowVisible = rowTop + selectSlotSize > selectWindow.y1 and rowTop < selectWindow.y2
 
 			if rowVisible and t.skip ~= 1 then
@@ -2772,8 +2778,8 @@ function start.f_updateDrawList()
 				if (charData and charData.char ~= nil and (charData.hidden == 0 or charData.hidden == 3)) or motif.select_info.showemptyboxes then
 					local item = getTransforms(motif.select_info.cell.bg)
 					item.anim = motif.select_info.cell.bg.AnimData
-					item.x = selectGridOriginX + t.x
-					item.y = selectGridOriginY + t.y - scrollOffset
+					item.x = portraitCellX
+					item.y = portraitCellY - scrollOffset
 					-- The screenpack background animation is shared by all cells, so
 					-- keep its clip at the viewport level. Its scale is reduced above
 					-- to fit inside the logical slot without mutating shared animation state.
@@ -2787,10 +2793,10 @@ function start.f_updateDrawList()
 				if charData and (charData.char == 'randomselect' or charData.hidden == 3) then
 					local item = getTransforms(motif.select_info.cell.random)
 					item.anim = motif.select_info.cell.random.AnimData
-					item.x = selectGridOriginX + t.x + motif.select_info.portrait.offset[1]
-					item.y = selectGridOriginY + t.y + motif.select_info.portrait.offset[2] - scrollOffset
+					item.x = cellX + motif.select_info.portrait.offset[1]
+					item.y = cellY + motif.select_info.portrait.offset[2] - scrollOffset
 					local x1, y1, x2, y2 = rosterGeometry.clipRect(
-						selectGridOriginX + t.x, selectGridOriginY + t.y - scrollOffset, selectSlotSize, selectWindow)
+						cellX, cellY - scrollOffset, selectSlotSize, selectWindow)
 					if x2 > x1 and y2 > y1 then
 						animSetWindow(item.anim, selectWindow.x1, selectWindow.y1, selectWindow.x2, selectWindow.y2)
 						table.insert(drawList, item)
@@ -2806,13 +2812,13 @@ function start.f_updateDrawList()
 					end
 					local item = getTransforms(portrait)
 					item.anim = loadingPortrait and portrait.AnimData or charData.cell_data
-					local cellX = selectGridOriginX + t.x
-					local cellY = selectGridOriginY + t.y - scrollOffset
+					local portraitCellX = cellX
+					local portraitCellY = cellY - scrollOffset
 					-- Clip each character sprite to its own cell, not merely to the whole roster panel.
 					-- This prevents large portraits from spilling over neighbouring slots.
 					if not loadingPortrait then
-						animSetWindow(item.anim, math.max(selectWindow.x1, cellX), math.max(selectWindow.y1, cellY),
-							math.min(selectWindow.x2, cellX + selectSlotSize), math.min(selectWindow.y2, cellY + selectSlotSize))
+						animSetWindow(item.anim, math.max(selectWindow.x1, portraitCellX), math.max(selectWindow.y1, portraitCellY),
+							math.min(selectWindow.x2, portraitCellX + selectSlotSize), math.min(selectWindow.y2, portraitCellY + selectSlotSize))
 					else
 						animSetWindow(item.anim, selectWindow.x1, selectWindow.y1, selectWindow.x2, selectWindow.y2)
 					end
@@ -2844,8 +2850,8 @@ function start.f_updateDrawList()
 					if hasMultipleChars and hasPortraitAnim(motif.select_info.cell.slot) then
 						local icon = getTransforms(motif.select_info.cell.slot)
 						icon.anim = motif.select_info.cell.slot.AnimData
-						icon.x = selectGridOriginX + t.x
-						icon.y = selectGridOriginY + t.y - scrollOffset
+						icon.x = cellX
+						icon.y = cellY - scrollOffset
 						local x1, y1, x2, y2 = rosterGeometry.clipRect(icon.x, icon.y, selectSlotSize, selectWindow)
 						if x2 > x1 and y2 > y1 then
 							animSetWindow(icon.anim, selectWindow.x1, selectWindow.y1, selectWindow.x2, selectWindow.y2)
