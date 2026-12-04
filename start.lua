@@ -2772,8 +2772,9 @@ function start.f_updateDrawList()
 					item.anim = motif.select_info.cell.bg.AnimData
 					item.x = selectGridOriginX + t.x
 					item.y = selectGridOriginY + t.y - scrollOffset
-					-- Background sprites can be larger than their logical cell.
-					-- Clip each one to its own slot to stop neighbouring slots merging.
+					-- The screenpack background animation is shared by all cells, so
+					-- keep its clip at the viewport level. Its scale is reduced above
+					-- to fit inside the logical slot without mutating shared animation state.
 					local x1, y1, x2, y2 = rosterGeometry.clipRect(item.x, item.y, selectSlotSize, selectWindow)
 					if x2 > x1 and y2 > y1 then
 						animSetWindow(item.anim, selectWindow.x1, selectWindow.y1, selectWindow.x2, selectWindow.y2)
