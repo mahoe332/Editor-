@@ -268,12 +268,15 @@ preview();setupDirectManipulation();
 <script>
 let selectedUniverse=0,selectedSlot=0;
 function initSlotMaps(){
- if(!Array.isArray(S.slotMaps))S.slotMaps=[];\n if(!Array.isArray(S.universePositions))S.universePositions=[];
+ if(!Array.isArray(S.slotMaps))S.slotMaps=[];
+ if(!Array.isArray(S.universePositions))S.universePositions=[];
  let n=Math.max(1,Math.min(30,Math.floor(+S.universes||1)));
  while(S.groups.length<n)S.groups.push("UNIVERSO "+(S.groups.length+1));
  S.groups=S.groups.slice(0,n);
  const cols=Math.max(1,Math.floor(+S.columns||7)),rows=Math.max(1,Math.floor(+S.rowsPerUniverse||5)),perUniverse=cols*rows;
- while(S.universePositions.length<n)S.universePositions.push({x:0,y:0});\n S.universePositions=S.universePositions.slice(0,n).map(p=>({x:Number(p&&p.x)||0,y:Number(p&&p.y)||0}));\n while(S.slotMaps.length<n){
+ while(S.universePositions.length<n)S.universePositions.push({x:0,y:0});
+ S.universePositions=S.universePositions.slice(0,n).map(p=>({x:Number(p&&p.x)||0,y:Number(p&&p.y)||0}));
+ while(S.slotMaps.length<n){
   const a=[];for(let i=0;i<perUniverse;i++)a.push({character:S.slotMaps.length*perUniverse+i+1,col:i%cols+1,row:Math.floor(i/cols)+1});
   S.slotMaps.push(a);
  }
@@ -290,7 +293,8 @@ function move(a,x,y){if(x<0||y<0||x>=a.length||y>=a.length)return;let v=a.splice
 function drawManagers(){initSlotMaps();let u=el("universeSelect");u.innerHTML="";S.groups.forEach((g,i)=>{let o=document.createElement("option");o.value=i;o.textContent=(i+1)+". "+g;u.append(o)});u.value=selectedUniverse;el("universeName").value=S.groups[selectedUniverse]||"";const up=S.universePositions[selectedUniverse]||{x:0,y:0};el("universeX").value=up.x;el("universeY").value=up.y;let a=S.slotMaps[selectedUniverse],s=el("slotSelect");s.innerHTML="";a.forEach((v,i)=>{let o=document.createElement("option");o.value=i;o.textContent="Slot "+(i+1)+" — personagem "+v.character+" ("+v.col+","+v.row+")";s.append(o)});if(a.length){selectedSlot=Math.max(0,Math.min(selectedSlot,a.length-1));s.value=selectedSlot}else selectedSlot=-1;let swap=el("swapSlotSelect");swap.innerHTML="";a.forEach((v,i)=>{if(i===selectedSlot)return;let o=document.createElement("option");o.value=i;o.textContent="Slot "+(i+1)+" — personagem "+v.character;swap.append(o)});el("swapSlots").disabled=a.length<2;let v=a[selectedSlot];["slotCharacter","slotCol","slotRow"].forEach((id,i)=>{el(id).disabled=!v;el(id).value=v?[v.character,v.col,v.row][i]:""});el("removeSlot").disabled=!v;el("slotUp").disabled=!v||selectedSlot<=0;el("slotDown").disabled=!v||selectedSlot>=a.length-1;el("slotSummary").textContent=a.length+" slot(s) neste universo.";el("universes").value=S.groups.length;el("groups").value=S.groups.join("\n")}
 function updateManagers(){initSlotMaps();S.rowsPerUniverse=Math.max(1,...S.slotMaps.flatMap(a=>a.map(v=>Math.max(1,+v.row||1))));el("rowsPerUniverse").value=S.rowsPerUniverse;drawManagers();renderLua();preview()}
 el("universeSelect").onchange=()=>{selectedUniverse=+el("universeSelect").value;selectedSlot=0;drawManagers()};
-el("universeName").oninput=()=>{S.groups[selectedUniverse]=el("universeName").value||("UNIVERSO "+(selectedUniverse+1));updateManagers()};\n["universeX","universeY"].forEach((id,i)=>el(id).onchange=()=>{initSlotMaps();S.universePositions[selectedUniverse][i===0?"x":"y"]=Math.round(Number(el(id).value)||0);updateManagers()});
+el("universeName").oninput=()=>{S.groups[selectedUniverse]=el("universeName").value||("UNIVERSO "+(selectedUniverse+1));updateManagers()};
+["universeX","universeY"].forEach((id,i)=>el(id).onchange=()=>{initSlotMaps();S.universePositions[selectedUniverse][i===0?"x":"y"]=Math.round(Number(el(id).value)||0);updateManagers()});
 el("addUniverse").onclick=()=>{if(S.groups.length>=30)return alert("Limite de 30 universos.");S.groups.push("UNIVERSO "+(S.groups.length+1));S.slotMaps.push([]);S.universePositions.push({x:0,y:0});selectedUniverse=S.groups.length-1;selectedSlot=-1;updateManagers()};
 el("removeUniverse").onclick=()=>{if(S.groups.length<=1)return alert("É necessário manter pelo menos um universo.");if(!confirm("Remover o universo e todos os seus slots?"))return;S.groups.splice(selectedUniverse,1);S.slotMaps.splice(selectedUniverse,1);S.universePositions.splice(selectedUniverse,1);selectedUniverse=Math.max(0,selectedUniverse-1);selectedSlot=0;updateManagers()};
 el("universeUp").onclick=()=>{move(S.groups,selectedUniverse,selectedUniverse-1);move(S.slotMaps,selectedUniverse,selectedUniverse-1);move(S.universePositions,selectedUniverse,selectedUniverse-1);selectedUniverse=Math.max(0,selectedUniverse-1);updateManagers()};
@@ -327,7 +331,8 @@ renderLua=function(){
  S.rowsPerUniverse=maxRow;el("rowsPerUniverse").value=maxRow;
  const groups=S.groups.map((name,i)=>{
   const layout=S.slotMaps[i].map(v=>"{character = "+Math.max(1,+v.character||1)+", col = "+Math.max(1,+v.col||1)+", row = "+Math.max(1,+v.row||1)+"}").join(", ");
-  const pos=S.universePositions[i]||{x:0,y:0};\n  return "        {name = "+luaString(name)+", x = "+Math.round(pos.x||0)+", y = "+Math.round(pos.y||0)+", slots = "+S.slotMaps[i].length+", slotLayout = {"+layout+"}},";
+  const pos=S.universePositions[i]||{x:0,y:0};
+  return "        {name = "+luaString(name)+", x = "+Math.round(pos.x||0)+", y = "+Math.round(pos.y||0)+", slots = "+S.slotMaps[i].length+", slotLayout = {"+layout+"}},";
  }).join("\n");
  const lua="-- Gerado pelo Editor de roster-layout.lua\n-- character aponta para a posição 1-based da personagem no select.def.\n-- col/row são posições individuais dentro de cada universo.\nreturn {\n"+
  "    backgroundMode = "+luaString(S.backgroundMode)+",\n    backgroundClearColor = {"+hexToLua(S.backgroundClearColor)+"},\n    panelColor = {"+hexToLua(S.panelColor)+"},\n"+
